@@ -126,7 +126,7 @@ f.append(table([["N°", "Élément", "Rôle"],
       ["1", "Barre de presets", "Flèches : preset précédent / suivant ; clic sur le nom : liste des presets. Devient la ligne d'état pendant un réglage."],
       ["2", "POWER", "Voyant et interrupteur : un clic contourne PreMix en fondu (le son reste aligné, même avec la latence du suréchantillonnage)."],
       ["3", "AUTO (GAIN)", "Compensation automatique : la sortie baisse d'autant que INPUT monte. On entend la couleur sans être trompé par le volume."],
-      ["4", "4x OS", "Suréchantillonnage 4x de toute la console (allumé par défaut) : saturation sans repliement. Latence de 61 échantillons à 48 kHz, compensée par le DAW."],
+      ["4", "4x OS", "Suréchantillonnage de toute la console (allumé par défaut) : 4x à 44,1 / 48 kHz, 2x à 88,2 / 96 kHz (le bouton affiche alors 2x OS). Filtres à phase linéaire, latence entière de 67 échantillons à 48 kHz (53 à 96 kHz), compensée par le DAW. Éteint : latence nulle, et l'anticrénelage par primitive (ADAA) limite quand même le repliement."],
       ["5", "INPUT", "Niveau envoyé dans la console, de −24 à +24 dB. C'est le réglage de couleur : plus on pousse, plus le préampli, le transformateur et le bus saturent."],
       ["6", "HPF", "Filtre coupe-bas, de Off à 400 Hz : 12 dB/oct, 18 dB/oct sur la Crisp."],
       ["7", "LOW", "Correcteur en plateau grave, ±12 dB ; fréquence et forme selon la console (tableau de la section 4)."],
@@ -163,7 +163,7 @@ f.append(KeepTogether([P("Mesures (sinus 1 kHz à −18 dBFS, TRACK, XFMR, 4x OS
       ["CRISP", "H2 −60 dB", "H2 −48 dB", "H2 −52 / H3 −29 dB"],
       ["DIGITAL", "aucune", "aucune", "aucune"]],
      [24 * mm] + [(W - 24 * mm) / 3] * 3),
-     P("Harmoniques en dB sous le fondamental. Le fer de la Vintage ajoute de l'harmonique 3 dans le grave : à INPUT +12 dB, H3 = −33 dB à 40 Hz contre −40 dB à 1 kHz. En BUS, la diaphonie est d'environ −52 dB à 10 kHz et −78 dB à 100 Hz.", "small")]))
+     P("Harmoniques en dB sous le fondamental. Le fer suit la loi des vrais transformateurs (distorsion en 1 / f²) : sur la Vintage à INPUT +12 dB, il fait passer l'harmonique 3 de −40 à −30 dB à 40 Hz et ne change rien à 1 kHz. En BUS, la diaphonie est d'environ −52 dB à 10 kHz et −78 dB à 100 Hz.", "small")]))
 
 # ---------- 5. MIDI ----------
 f.append(P("5. MIDI et automation", "h1"))
@@ -209,7 +209,7 @@ f += bullets(["Comme sur une vraie console, mettez PreMix en premier sur chaque 
               "Vintage sur les voix, la basse et les guitares pour le grave et la douceur ; CRISP sur la batterie et le bus de mix pour la tenue et le mordant.",
               "Pour une guitare dans Reaper, PreMix se place après Ampire et Impulse, comme le préampli de console qui reçoit le micro de l'ampli. Sur une 7 cordes en Sol ou plus bas, laissez le HPF bas (Off à 60 Hz) pour garder la fondamentale.",
               "MIX entre 40 et 70 % avec beaucoup d'INPUT donne une saturation parallèle : densité sans perdre les attaques.",
-              "Le suréchantillonnage 4x est conseillé ; coupez-le seulement pour économiser le processeur sur de nombreuses pistes (la latence tombe alors à zéro)."])
+              "Le suréchantillonnage est conseillé ; coupez-le pour la prise de son ou pour économiser le processeur sur de nombreuses pistes : la latence tombe à zéro et l'ADAA garde le repliement bas (−43 à −60 dB à INPUT +24 au lieu de −74 à −92 dB en 4x)."])
 
 # ---------- 9. Caractéristiques ----------
 f.append(KeepTogether([P("9. Caractéristiques techniques", "h1"), table([
@@ -218,7 +218,7 @@ f.append(KeepTogether([P("9. Caractéristiques techniques", "h1"), table([
     ["Modes", "TRACK (préampli + transformateur d'entrée), BUS (+ ampli de sommation, transformateur de sortie, diaphonie)"],
     ["Correcteurs", "HPF Off à 400 Hz (12 ou 18 dB/oct), LOW et HIGH ±12 dB, fréquences et formes propres à chaque console"],
     ["Niveaux", "INPUT et OUTPUT ±24 dB, AUTO GAIN, MIX parallèle sans décalage ; 0 VU = −18 dBFS"],
-    ["Suréchantillonnage", "4x (demi-bande RIF), latence 61 échantillons à 48 kHz ; 0 sans suréchantillonnage"],
+    ["Suréchantillonnage", "4x à 44,1 / 48 kHz, 2x à 88,2 / 96 kHz (demi-bande RIF à phase linéaire, latence entière : 67 échantillons à 48 kHz) ; ADAA et latence nulle sans suréchantillonnage"],
     ["MIDI", "MIDI Learn sur tous les réglages, aucun CC par défaut"],
     ["Fenêtre", "60 / 75 / 100 %, jusqu'à 150 %, jamais sous 60 % ; anti-gel v2 sous Windows"]],
     [36 * mm, W - 36 * mm], header=False)]))

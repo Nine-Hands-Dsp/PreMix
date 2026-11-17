@@ -49,6 +49,7 @@ public:
     std::atomic<float> outRms { 0.0f }, inRms { 0.0f };   // niveau efficace du dernier bloc (linéaire) ; entrée = après INPUT
     std::atomic<float> heat { 0.0f };                       // 0..1 : à quel point le préampli est poussé
     std::atomic<double> currentRate { 48000.0 };
+    std::atomic<int> osFactorShown { 4 };   // facteur réel de suréchantillonnage (affiché sur le bouton)
 
     //------------------------------------------------------------------ réglages d'interface (enregistrés avec le projet)
     std::atomic<int> uiSizeIdx { -1 };    // -1 = taille par défaut (60 %)
@@ -93,6 +94,8 @@ private:
 
     std::unique_ptr<juce::dsp::Oversampling<float>> os;
     int osLatency = 0;
+    int osFactor = 4;
+    static std::unique_ptr<juce::dsp::Oversampling<float>> makeOversampler (int stages, int block);
     int activeLatency = 0;
     int fadeIn = 0;
 

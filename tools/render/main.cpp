@@ -47,13 +47,181 @@ static double comp (const AudioBuffer<float>& y, int ch, int a, int len, double 
     return 2.0 * std::abs (s) / wsum;
 }
 
+
+// ---------------------------------------------------------------- audit qualité (repliement, MIX, CPU)
+static double bh (int i, int N) { const double t = 2 * MathConstants<double>::pi * i / (N - 1); return 0.35875 - 0.48829 * std::cos (t) + 0.14128 * std::cos (2 * t) - 0.01168 * std::cos (3 * t); }
+static double aliasDb (const AudioBuffer<float>& y, double f0, double fs)
+{
+    const int order = 15, N = 1 << order;
+    dsp::FFT fft (order);
+    std::vector<float> d ((size_t) N * 2, 0.0f);
+    const int a = y.getNumSamples() - N;
+    for (int i = 0; i < N; ++i) d[(size_t) i] = y.getSample (0, a + i) * (float) bh (i, N);
+    fft.performFrequencyOnlyForwardTransform (d.data());
+    double harm = 0, alias = 0;
+    for (int b = 2; b < N / 2; ++b)
+    {
+        const double f = b * fs / N, p = (double) d[(size_t) b] * d[(size_t) b];
+        const double k = f / f0, dk = std::abs (k - std::round (k)) * f0;
+        if (f < 20.0) continue;
+        if (dk < 8.0 * fs / N) harm += p;
+        else if (f < 20000.0) alias += p;
+    }
+    return 10.0 * std::log10 (alias / harm + 1e-30);
+}
+
+static void osProbe (double fs, bool integer)
+{
+    dsp::Oversampling<float> o (2, 2, dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, true);
+    o.setUsingIntegerLatency (integer);
+    o.initProcessing (256);
+    std::cout << "   OS seul (" << (integer ? "entier" : "brut") << ", latence " << o.getLatencyInSamples() << ") :";
+    for (double f : { 1000.0, 10000.0, 19000.0 })
+    {
+        o.reset();
+        auto z = sine (f, -20, 0.5, fs); auto ref = z;
+        for (int s0 = 0; s0 + 256 <= z.getNumSamples(); s0 += 256)
+        {
+            float* ch[2] = { z.getWritePointer (0) + s0, z.getWritePointer (1) + s0 };
+            dsp::AudioBlock<float> b (ch, 2, 256);
+            o.processSamplesUp (b); o.processSamplesDown (b);
+        }
+        const int a0 = (int) (0.25 * fs), L = 8192;
+        std::complex<double> so = 0, si = 0;
+        for (int i = 0; i < L; ++i) { const auto e = std::exp (std::complex<double> (0, -2 * MathConstants<double>::pi * f * (a0 + i) / fs)); so += (double) z.getSample (0, a0 + i) * e; si += (double) ref.getSample (0, a0 + i) * e; }
+        double ph = std::arg (so / si); if (ph > 0) ph -= 2 * MathConstants<double>::pi;
+        double d = -ph / (2 * MathConstants<double>::pi * f) * fs; const double per = fs / f; while (d < o.getLatencyInSamples() - per / 2) d += per; while (d > o.getLatencyInSamples() + per / 2) d -= per;
+        std::cout << "  " << f << " Hz " << d;
+    }
+    std::cout << "\n";
+}
+
+static void osSearch()
+{
+    using O = dsp::Oversampling<float>;
+    for (float t1u : { 0.05f, 0.045f, 0.04f, 0.035f })
+        for (float t1d : { 0.06f, 0.055f, 0.05f, 0.045f, 0.04f })
+            for (float t2 : { 0.10f, 0.12f })
+            {
+                O o (2);
+                o.addOversamplingStage (O::filterHalfBandFIREquiripple, t1u, -90.0f, t1d, -75.0f);
+                o.addOversamplingStage (O::filterHalfBandFIREquiripple, t2, -100.0f, t2 * 1.2f, -85.0f);
+                o.initProcessing (256);
+                const double L = o.getLatencyInSamples();
+                if (std::abs (L - std::round (L)) < 1e-6) std::cout << "   entier : up " << t1u << " down " << t1d << " st2 " << t2 << " -> " << L << "\n";
+            }
+}
+
+static void audit (PreMixProcessor& p, double fs)
+{
+
+
+    const char* nm[6] = { "Tube", "Transistor", "Op-Amp", "Vintage", "CRISP", "Digital" };
+    {
+        dsp::Oversampling<float> o (2, 2, dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, true);
+        o.initProcessing (256);
+        std::cout.precision (10);
+        std::cout << "== latence brute du suréchantillonnage : " << o.getLatencyInSamples() << " echantillons\n";
+    }
+    {
+        p.loadFactoryPreset (0); p.setParam ("model", 5); p.setParam ("xfmr", 0); p.setParam ("os", 1);
+        p.prepareToPlay (fs, 256);
+        AudioBuffer<float> y (2, 4096); y.clear(); y.setSample (0, 1000, 1.0f); y.setSample (1, 1000, 1.0f); run (p, y);
+        int pk = 0; for (int i = 0; i < 4096; ++i) if (std::abs (y.getSample (0, i)) > std::abs (y.getSample (0, pk))) pk = i;
+        const double a = y.getSample (0, pk - 1), b = y.getSample (0, pk), c = y.getSample (0, pk + 1);
+        for (double f : { 1000.0, 10000.0, 19000.0 })
+        {
+            p.prepareToPlay (fs, 256);
+            auto z = sine (f, -20, 0.5, fs); auto ref = z; run (p, z);
+            const int a0 = (int) (0.25 * fs), L = 8192;
+            std::complex<double> so = 0, si = 0;
+            for (int i = 0; i < L; ++i) { const auto e = std::exp (std::complex<double> (0, -2 * MathConstants<double>::pi * f * (a0 + i) / fs)); so += (double) z.getSample (0, a0 + i) * e; si += (double) ref.getSample (0, a0 + i) * e; }
+            double ph = std::arg (so / si); if (ph > 0) ph -= 2 * MathConstants<double>::pi;
+            // retard modulo une période : on affiche le retard compatible avec ~61 échantillons
+            double d = -ph / (2 * MathConstants<double>::pi * f) * fs; const double per = fs / f; while (d < 55) d += per; while (d > 67) d -= per;
+            std::cout << "   retard de groupe a " << f << " Hz : " << d << "\n";
+        }
+        std::cout << "== impulsion : pic a " << pk - 1000 << " + " << 0.5 * (a - c) / (a - 2 * b + c) << " echantillons (latence annoncee " << p.getLatencySamples() << ")\n";
+    }
+    {
+        // robustesse : bruit blanc à +12 dBFS, INPUT +24, puis continu, puis silence (dénormaux)
+        Random rnd (7); bool ok = true; float worst = 0;
+        for (int os : { 1, 0 }) for (int m = 0; m < 6; ++m) for (int bus : { 0, 1 })
+        {
+            p.loadFactoryPreset (0); p.setParam ("model", (float) m); p.setParam ("input", 24); p.setParam ("os", (float) os); p.setParam ("bus", (float) bus);
+            p.setParam ("low", 12); p.setParam ("high", 12); p.setParam ("hpf", 400);
+            p.prepareToPlay (fs, 256);
+            AudioBuffer<float> y (2, 48000);
+            for (int i = 0; i < 48000; ++i) for (int c = 0; c < 2; ++c)
+                y.setSample (c, i, i < 16000 ? 4.0f * (rnd.nextFloat() * 2 - 1) : (i < 32000 ? 0.5f : 0.0f));
+            run (p, y);
+            for (int i = 0; i < 48000; ++i) for (int c = 0; c < 2; ++c) { const float v = y.getSample (c, i); if (! std::isfinite (v)) ok = false; worst = jmax (worst, std::abs (v)); }
+        }
+        std::cout << "== robustesse (bruit +12 dBFS, continu, silence ; 6 consoles x OS x BUS) : " << (ok ? "aucun NaN / inf" : "ERREUR : NaN") << ", crete max " << worst << "\n";
+    }
+    std::cout << "== repliement (bruit non harmonique 20 Hz-20 kHz / harmoniques), sinus 7 kHz -18 dBFS, INPUT +24 ==\n";
+    for (int os : { 1, 0 })
+    {
+        std::cout << (os ? "  4x : " : "  1x : ");
+        for (int m = 0; m < 5; ++m)
+        {
+            p.loadFactoryPreset (0);
+            p.setParam ("model", (float) m); p.setParam ("input", 24); p.setParam ("os", (float) os);
+            p.prepareToPlay (fs, 256);
+            auto y = sine (7000.0, -18, 1.2, fs); run (p, y);
+            std::cout << nm[m] << " " << String (aliasDb (y, 7000.0, fs), 1) << " dB   ";
+        }
+        std::cout << "\n";
+    }
+    std::cout << "== MIX 50 % en console Digital sans XFMR (doit etre plat) ==\n  ";
+    p.loadFactoryPreset (0); p.setParam ("model", 5); p.setParam ("xfmr", 0); p.setParam ("mix", 50); p.setParam ("os", 1);
+    for (double f : { 1000.0, 5000.0, 10000.0, 15000.0, 19000.0 })
+    {
+        p.prepareToPlay (fs, 256);
+        auto y = sine (f, -20, 0.6, fs); run (p, y);
+        std::cout << String (f, 0) << " Hz : " << String (Decibels::gainToDecibels (comp (y, 0, (int) (0.3 * fs), 8192, f, fs), -140.0) + 20.0, 2) << "   ";
+    }
+    std::cout << "\n== Digital sans XFMR, MIX 100 % (seul le suréchantillonnage) ==\n  ";
+    p.setParam ("mix", 100);
+    for (double f : { 10000.0, 15000.0, 17000.0, 19000.0, 20000.0 })
+    {
+        p.prepareToPlay (fs, 256);
+        auto y = sine (f, -20, 0.6, fs); run (p, y);
+        std::cout << String (f, 0) << " Hz : " << String (Decibels::gainToDecibels (comp (y, 0, (int) (0.3 * fs), 8192, f, fs), -140.0) + 20.0, 2) << "   ";
+    }
+    std::cout << "\n== charge processeur (stereo 48 kHz, 4x, BUS + XFMR) ==\n  ";
+    for (int m = 0; m < 6; ++m)
+    {
+        p.loadFactoryPreset (0); p.setParam ("model", (float) m); p.setParam ("bus", 1); p.setParam ("os", 1);
+        p.setParam ("hpf", 60); p.setParam ("low", 2); p.setParam ("high", 2); p.setParam ("mix", 80);
+        p.prepareToPlay (fs, 256);
+        auto y = sine (440.0, -12, 10.0, fs);
+        const auto t0 = Time::getHighResolutionTicks(); run (p, y); const auto t1 = Time::getHighResolutionTicks();
+        std::cout << nm[m] << " " << String (100.0 * Time::highResolutionTicksToSeconds (t1 - t0) / 10.0, 2) << " %   ";
+    }
+    std::cout << "\n  1x : ";
+    for (int m = 0; m < 6; ++m)
+    {
+        p.loadFactoryPreset (0); p.setParam ("model", (float) m); p.setParam ("bus", 1); p.setParam ("os", 0);
+        p.setParam ("hpf", 60); p.setParam ("low", 2); p.setParam ("high", 2); p.setParam ("mix", 80);
+        p.prepareToPlay (fs, 256);
+        auto y = sine (440.0, -12, 10.0, fs);
+        const auto t0 = Time::getHighResolutionTicks(); run (p, y); const auto t1 = Time::getHighResolutionTicks();
+        std::cout << nm[m] << " " << String (100.0 * Time::highResolutionTicksToSeconds (t1 - t0) / 10.0, 2) << " %   ";
+    }
+    std::cout << "\n";
+    p.loadFactoryPreset (0); p.setParam ("os", 1);
+}
+
 int main()
 {
     ScopedJuceInitialiser_GUI init;
-    const double fs = 48000.0;
+    const double fs = SystemStats::getEnvironmentVariable ("PREMIX_FS", "48000").getDoubleValue();
     PreMixProcessor p;
     p.prepareToPlay (fs, 256);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
+    audit (p, fs);
+    if (SystemStats::getEnvironmentVariable ("PREMIX_AUDIT_ONLY", "").isNotEmpty()) return 0;
     const char* names[6] = { "Tube      ", "Transistor", "Op-Amp    ", "Vintage   ", "Crisp", "Digital   " };
 
     // 1. harmoniques à 1 kHz selon le niveau poussé dans la console (INPUT)
@@ -74,10 +242,10 @@ int main()
         std::cout << "\n";
     }
     // 2. le fer : harmonique 3 à 40 Hz contre 1 kHz (Vintage), XFMR on / off
-    std::cout << "== fer (Vintage, INPUT +12, -18 dBFS) : H3 a 40 Hz / a 1 kHz ==\n";
-    for (int xf : { 1, 0 })
+    std::cout << "== fer (Vintage, -18 dBFS) : H3 a 40 Hz / a 1 kHz, INPUT 0 puis +12 ==\n";
+    for (int xf : { 1, 0, 2, 3 })
     {
-        set (p, "model", 3); set (p, "input", 12); set (p, "xfmr", (float) xf); set (p, "bus", 0);
+        set (p, "model", 3); set (p, "input", xf >= 2 ? 0.0f : 12.0f); const int xfOn = xf % 2 == 0 ? 1 : 0; set (p, "xfmr", (float) xfOn); set (p, "bus", 0);
         double r[2];
         int k = 0;
         for (double f : { 40.0, 1000.0 })
@@ -87,7 +255,7 @@ int main()
             const int a = (int) (0.6 * fs), L = 38400;
             r[k++] = Decibels::gainToDecibels (comp (y, 0, a, L, 3 * f, fs) / comp (y, 0, a, L, f, fs), -140.0);
         }
-        std::cout << "  XFMR " << (xf ? "on " : "off") << " : 40 Hz " << String (r[0], 1) << " dB   1 kHz " << String (r[1], 1) << " dB\n";
+        std::cout << "  INPUT " << (xf >= 2 ? "0  " : "+12") << " XFMR " << (xfOn ? "on " : "off") << " : 40 Hz " << String (r[0], 1) << " dB   1 kHz " << String (r[1], 1) << " dB\n";
     }
     // 3. réponse en fréquence de chaque console (bas niveau, INPUT 0)
     std::cout << "== reponse (dB) a -30 dBFS, XFMR on, Track ==\n";

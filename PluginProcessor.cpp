@@ -77,8 +77,35 @@ bool PreMixProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 
 void PreMixProcessor::configureStrip (pm::Strip& s, int model, bool bus, bool xfmr, bool osOn)
 {
-    s.configure (model, bus, xfmr, sr * (osOn ? 4.0 : 1.0));
+    const bool useOs = osOn && osFactor > 1;
+    s.configure (model, bus, xfmr, sr * (useOs ? (double) osFactor : 1.0), ! useOs);   // sans suréchantillonnage : ADAA
     s.setControls (sHpf, sLow, sHigh);
+}
+
+// Filtres demi-bande RIF à phase linéaire, choisis pour que la latence totale tombe sur un nombre
+// ENTIER d'échantillons : le chemin sec (MIX, POWER) et la compensation du DAW restent exactement en
+// phase, sans passe-tout de retard fractionnaire. Bande passante plate jusqu'à ~20 kHz à 44,1 kHz,
+// réjection >= 75 dB au retour (le repliement mesuré reste sous -74 dB même à INPUT +24).
+std::unique_ptr<dsp::Oversampling<float>> PreMixProcessor::makeOversampler (int stages, int block)
+{
+    using O = dsp::Oversampling<float>;
+    if (stages <= 0) return nullptr;
+    const float firstUp[]   = { 0.05f, 0.045f, 0.055f, 0.04f };
+    const float firstDown[] = { 0.05f, 0.055f, 0.045f, 0.06f, 0.04f };
+    for (float tu : firstUp)
+        for (float td : firstDown)
+        {
+            auto o = std::make_unique<O> (2);
+            o->addOversamplingStage (O::filterHalfBandFIREquiripple, tu, -90.0f, td, -75.0f);
+            if (stages > 1) o->addOversamplingStage (O::filterHalfBandFIREquiripple, 0.10f, -100.0f, 0.12f, -85.0f);
+            o->initProcessing ((size_t) block);
+            const double L = o->getLatencyInSamples();
+            if (std::abs (L - std::round (L)) < 1.0e-6) return o;
+        }
+    auto o = std::make_unique<O> (2, stages, O::filterHalfBandFIREquiripple, true, true);
+    o->setUsingIntegerLatency (true);
+    o->initProcessing ((size_t) block);
+    return o;
 }
 
 void PreMixProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -87,9 +114,13 @@ void PreMixProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     currentRate = sampleRate;
     maxBlock = jmax (64, samplesPerBlock);
 
-    os = std::make_unique<dsp::Oversampling<float>> (2, 2, dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, true);
-    os->initProcessing ((size_t) maxBlock);
-    osLatency = (int) std::round (os->getLatencyInSamples());
+    // suréchantillonnage : la console tourne vers 176-192 kHz quelle que soit la fréquence du projet
+    // (4x à 44,1 / 48 kHz, 2x à 88,2 / 96 kHz, rien au-delà)
+    const int stages = sampleRate < 66000.0 ? 2 : (sampleRate < 132000.0 ? 1 : 0);
+    osFactor = 1 << stages;
+    osFactorShown = osFactor;
+    os = makeOversampler (stages, maxBlock);
+    osLatency = os != nullptr ? (int) std::lround (os->getLatencyInSamples()) : 0;
 
     dryDelay.setSize (2, osLatency + maxBlock + 16); dryDelay.clear(); dryPos = 0;
     dryBuf.setSize (2, maxBlock);
@@ -173,7 +204,7 @@ void PreMixProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi
         cfgModel = model; cfgBus = bus; cfgXfmr = xf;
         active ^= 1;
         configureStrip (strip[active], model, bus == 1, xf == 1, osOn == 1);
-        const double rate = sr * (osOn == 1 ? 4.0 : 1.0);
+        const double rate = sr * (osOn == 1 ? (double) osFactor : 1.0);
         xfadeLen = jmax (1, (int) (0.025 * rate));
         xfadeLeft = xfadeLen;
     }
@@ -238,7 +269,7 @@ void PreMixProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi
             d0[j] = (float) l; d1[j] = (float) r;
         }
     };
-    if (osOn == 1 && os != nullptr)
+    if (osOn == 1 && os != nullptr && osFactor > 1)
     {
         dsp::AudioBlock<float> blk (wetBuf.getArrayOfWritePointers(), 2, (size_t) n);
         auto up = os->processSamplesUp (blk);
