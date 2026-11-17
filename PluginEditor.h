@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PmMenu.h"
 #include "WindowMinSize.h"
+#include "NhRackKnob.h"
 
 class PreMixEditor;
 
@@ -19,6 +20,7 @@ namespace PmUi
     {
     public:
         Knob (PreMixEditor& e, bool bigKnob);
+        ~Knob() override;
         void attach (RangedAudioParameter* p);
         void paint (Graphics&) override;
         void mouseDown (const MouseEvent&) override;
@@ -27,12 +29,28 @@ namespace PmUi
         void mouseDoubleClick (const MouseEvent&) override;
         void mouseWheelMove (const MouseEvent&, const MouseWheelDetails&) override;
         void tick();                              // 30 Hz : flou de mouvement
+        Point<float> centre() const;
+        float ringRadius() const;
+        String valueText() const;
+        Rectangle<float> labelBox() const;
+        float pillFont() const;
+        float pillAlpha() const;
+        void touchPill();
+        nhrack::PillOverlay::Pill pill() const;
+        float valueFont = 11.0f, ringScale = 1.0f;   // < 1 : potards serrés, laisse de la place à la pastille
         RangedAudioParameter* param = nullptr;
-        bool big = false;
+        bool big = false, bipolar = false;
+        String label;
+        Colour colour { 0xffffa630 };
+        std::function<String (float)> format;
     private:
         PreMixEditor& ed;
         std::unique_ptr<ParameterAttachment> att;
-        float norm = 0.0f, dragStart = 0.0f, shownAngle = 0.0f, prevAngle = 0.0f, blur = 0.0f;
+        float norm = 0.0f, dragStart = 0.0f, shownAngle = 0.0f, prevAngle = 0.0f, blur = 0.0f, blurDir = 1.0f;
+        Image face;               // face d'alu anodisé précalculée (timer)
+        int facePx = 0;
+        double lastActive = -100.0;   // dernière action (clic, molette, valeur qui bouge)
+        float lastNorm = -1.0f;
         bool dragging = false;
         static float angleOf (float v) { return MathConstants<float>::pi * (-0.75f + 1.5f * v); }
     };
@@ -66,6 +84,7 @@ public:
     void askRepaint (juce::Rectangle<int> r);
     juce::Rectangle<float> R (float x, float y, float w, float h) const { const float s = sc(); return { x * s, y * s, w * s, h * s }; }
 
+    nhrack::PillOverlay pills;                        // pastilles de valeur, au-dessus de tout (déclaré avant les potards)
     PmUi::Knob inKnob, outKnob, hpfKnob, lowKnob, highKnob, mixKnob;
 
 private:

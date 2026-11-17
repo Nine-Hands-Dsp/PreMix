@@ -85,7 +85,12 @@ namespace
 //==============================================================================
 //  Potard bakélite
 //==============================================================================
-Knob::Knob (PreMixEditor& e, bool b) : big (b), ed (e) {}
+Knob::Knob (PreMixEditor& e, bool b) : big (b), ed (e) 
+{
+    ed.pills.add (this, [this] { return pill(); }, [this] { return ed.font (1, pillFont()); });
+}
+
+Knob::~Knob() { ed.pills.remove (this); }
 
 void Knob::attach (RangedAudioParameter* p)
 {
@@ -99,103 +104,100 @@ void Knob::attach (RangedAudioParameter* p)
     repaint();
 }
 
+Point<float> Knob::centre() const
+{
+    return getLocalBounds().toFloat().getCentre();
+}
+
+float Knob::ringRadius() const
+{
+    // l'anneau prend la place de la couronne d'origine, à l'intérieur des graduations de la façade
+    return jmin ((float) getWidth(), (float) getHeight()) * 0.5f / 1.34f * 0.98f * ringScale;
+}
+
+String Knob::valueText() const
+{
+    if (param == nullptr) return {};
+    return format ? format (param->convertFrom0to1 (norm)) : param->getCurrentValueAsText();
+}
+
+void Knob::touchPill() { lastActive = Time::getMillisecondCounterHiRes() * 0.001; }
+
+float Knob::pillAlpha() const
+{
+    // visible pendant le réglage, puis s'efface en fondu ; revient au clic ou dès que la valeur bouge
+   #ifdef NHRACK_SHOW_PILLS
+    return 1.0f;                 // outil de captures : pastilles toujours visibles
+   #endif
+    const double idle = Time::getMillisecondCounterHiRes() * 0.001 - lastActive;
+    return (float) jlimit (0.0, 1.0, 1.0 - (idle - 2.5) / 0.35);
+}
+
 void Knob::tick()
 {
-    const float a = angleOf (norm);
-    const bool moved = std::abs (a - shownAngle) > 1.0e-4f;
-    shownAngle = a;
-    const int teeth = big ? 72 : 40;
-    const float tooth = MathConstants<float>::twoPi / (float) teeth;
-    const float t = std::abs (shownAngle - prevAngle) / tooth;
+    if (std::abs (norm - lastNorm) > 1.0e-6f) { if (lastNorm >= 0.0f) touchPill(); lastNorm = norm; }
+    shownAngle = angleOf (norm);
+    const float step = MathConstants<float>::twoPi / 40.0f;
+    const float t = std::abs (shownAngle - prevAngle) / step;
+    if (std::abs (shownAngle - prevAngle) > 1.0e-5f) blurDir = shownAngle > prevAngle ? -1.0f : 1.0f;
     prevAngle = shownAngle;
     const float lvl = jlimit (0.0f, 1.6f, (t - 0.15f) / 0.6f);
     const float nb = lvl > blur ? lvl : blur * 0.6f;
-    const bool blurChanged = std::abs (nb - blur) > 0.002f;
-    blur = nb < 0.01f ? 0.0f : nb;
-    if (moved || blurChanged) repaint();
+    if (std::abs (nb - blur) > 0.002f) { blur = nb < 0.01f ? 0.0f : nb; repaint(); }
+    // face d'alu anodisé précalculée à la résolution physique de l'écran (jamais dans paint)
+    const int px = jmax (8, (int) std::ceil (2.0f * nhrack::faceRadius (ringRadius()) * Component::getApproximateScaleFactorForComponent (this)));
+    if (px != facePx) { facePx = px; face = nhrack::makeAnodisedFace (px); repaint(); }
 }
 
 void Knob::paint (Graphics& g)
 {
-    const auto b = getLocalBounds().toFloat();
-    const float r = jmin (b.getWidth(), b.getHeight()) * 0.5f / 1.34f;
-    const Point<float> c (b.getCentreX() - r * 0.06f, b.getCentreY() - r * 0.06f);
-    const float a = shownAngle;
-    auto P = [&] (float ang, float rad) { return c + Point<float> (std::sin (ang), -std::cos (ang)) * rad; };
-    const float lx = -0.7071f, ly = -0.7071f;   // lumière en haut à gauche, 45°
+    const float s = ed.sc();
+    const bool en = true;
+    nhrack::Look k;
+    k.c = centre(); k.ring = ringRadius(); k.angle = shownAngle;
+    k.a0 = angleOf (0.0f); k.a1 = angleOf (1.0f); k.from = bipolar ? 0.0f : k.a0;
+    k.s = s; k.glow = ed.glow(); k.alpha = en ? 1.0f : 0.35f; k.blur = blur; k.blurDir = blurDir;
+    k.colour = colour; k.face = &face;
+    nhrack::paintKnob (g, k);
+}
 
-    // ombre portée : 45° vers le bas à droite
+Rectangle<float> Knob::labelBox() const
+{
+    const float s = ed.sc();
+    const float ly = jmin ((float) getHeight() - 12.0f * s, centre().y + ringRadius() + 7.0f * s);
+    return Rectangle<float> (-20.0f * s, ly, (float) getWidth() + 40.0f * s, 11.0f * s);
+}
+
+float Knob::pillFont() const
+{
+    const float s = ed.sc();
+    return jlimit (valueFont, 10.5f, ringRadius() / s * 0.19f) * s;
+}
+
+nhrack::PillOverlay::Pill Knob::pill() const
+{
+    nhrack::PillOverlay::Pill p;
+    if (param == nullptr) return p;
+    const float s = ed.sc();
+    p.text = valueText();
+    const Font f = ed.font (1, pillFont());
+    p.r = nhrack::pillRect (centre(), ringRadius(), angleOf (norm), p.text, f, s);
+    { const float rr = ringRadius() * 0.92f; p.ringBox = Rectangle<float> (rr * 2, rr * 2).withCentre (centre()); }
     {
-        const auto sc = c + Point<float> (1.0f, 1.0f) * (0.11f * r);
-        ColourGradient sh (Colours::black.withAlpha (0.62f), sc.x, sc.y, Colours::transparentBlack, sc.x + r * 1.22f, sc.y, true);
-        sh.addColour (0.70, Colours::black.withAlpha (0.38f));
-        g.setGradientFill (sh);
-        g.fillEllipse (Rectangle<float> (r * 2.44f, r * 2.44f).withCentre (sc));
+        const auto lb = labelBox();
+        const float lw = GlyphArrangement::getStringWidth (ed.font (2, 8.4f * s), String()) + 4.0f * s;
+        if (lw > 5.0f * s) p.labelBox = Rectangle<float> (lw, 9.0f * s).withCentre ({ lb.getCentreX(), lb.getY() + 5.5f * s });
     }
-    // jupe moletée
-    {
-        ColourGradient jg (Colour::greyLevel (0.27f), c.x + lx * r, c.y + ly * r, Colour::greyLevel (0.055f), c.x - lx * r, c.y - ly * r, false);
-        g.setGradientFill (jg);
-        g.fillEllipse (Rectangle<float> (r * 2, r * 2).withCentre (c));
-        const int teeth = big ? 72 : 40;
-        const float tooth = MathConstants<float>::twoPi / (float) teeth;
-        const float bl = jmin (blur, 1.0f);
-        const int copies = blur > 0.01f ? 1 + (int) std::ceil (bl * 10.0f) : 1;
-        const float spread = bl * tooth;
-        const float lw = (big ? 1.6f : 1.2f) * r / 60.0f + 0.5f;
-        for (int k = 0; k < copies; ++k)
-        {
-            const float off = copies > 1 ? -spread * (float) k / (float) (copies - 1) : 0.0f;
-            const float al = (1.0f / (float) copies) * (blur > 1.0f ? jmax (0.4f, 1.0f - (blur - 1.0f)) : 1.0f);
-            for (int i = 0; i < teeth; ++i)
-            {
-                const float ang = a + off + tooth * (float) i;
-                const float lit = 0.5f + 0.5f * std::cos (ang - (-MathConstants<float>::pi * 0.25f));
-                g.setColour (Colour::greyLevel (0.10f + 0.30f * lit).withAlpha (0.9f * al));
-                g.drawLine (Line<float> (P (ang, r * 0.80f), P (ang, r * 0.985f)), lw);
-                g.setColour (Colours::black.withAlpha (0.6f * al));
-                g.drawLine (Line<float> (P (ang + tooth * 0.45f, r * 0.80f), P (ang + tooth * 0.45f, r * 0.985f)), lw * 0.8f);
-            }
-        }
-        // liseré de lumière (fixe)
-        Path rim; rim.addCentredArc (c.x, c.y, r - 0.6f, r - 0.6f, 0.0f, -MathConstants<float>::pi * 0.62f, MathConstants<float>::pi * 0.12f, true);
-        g.setColour (Colours::white.withAlpha (0.16f));
-        g.strokePath (rim, PathStrokeType (1.0f));
-        g.setColour (Colours::black.withAlpha (0.7f));
-        g.drawEllipse (Rectangle<float> (r * 2, r * 2).withCentre (c), 0.8f);
-    }
-    // chapeau
-    const float rc = r * 0.64f;
-    {
-        g.setColour (Colours::black.withAlpha (0.55f));
-        g.fillEllipse (Rectangle<float> (rc * 2.08f, rc * 2.08f).withCentre (c + Point<float> (0.03f, 0.03f) * r));
-        ColourGradient cap (Colour::greyLevel (0.21f), c.x + lx * rc, c.y + ly * rc, Colour::greyLevel (0.075f), c.x - lx * rc, c.y - lx * rc, false);
-        g.setGradientFill (cap);
-        g.fillEllipse (Rectangle<float> (rc * 2, rc * 2).withCentre (c));
-        const auto hc = c + Point<float> (-0.30f, -0.30f) * rc;
-        ColourGradient spec (Colours::white.withAlpha (0.16f), hc.x, hc.y, Colours::transparentWhite, hc.x + rc * 0.8f, hc.y, true);
-        g.setGradientFill (spec);
-        g.fillEllipse (Rectangle<float> (rc * 2, rc * 2).withCentre (c));
-        Path hl; hl.addCentredArc (c.x, c.y, rc - 0.8f, rc - 0.8f, 0.0f, -MathConstants<float>::pi * 0.60f, MathConstants<float>::pi * 0.10f, true);
-        g.setColour (Colours::white.withAlpha (0.22f));
-        g.strokePath (hl, PathStrokeType (1.0f, PathStrokeType::curved, PathStrokeType::rounded));
-    }
-    // index (tourne, flou de mouvement)
-    {
-        const int copies = blur > 0.01f ? 1 + (int) std::ceil (jmin (blur, 1.6f) * 6.0f) : 1;
-        const float spread = jmin (blur, 1.6f) * 0.06f;
-        const float dir = shownAngle >= prevAngle ? -1.0f : 1.0f;
-        for (int k = 0; k < copies; ++k)
-        {
-            const float aa = a + dir * spread * (copies > 1 ? (float) k / (float) (copies - 1) : 0.0f);
-            g.setColour (Colour (0xffeef0f4).withAlpha (copies > 1 ? 1.6f / (float) copies : 0.95f));
-            g.drawLine (Line<float> (P (aa, rc * 0.24f), P (aa, rc * 0.90f)), (big ? 4.4f : 2.6f) * r / (big ? 92.0f : 30.0f) + 0.4f);
-        }
-    }
+    p.c = centre(); p.ring = ringRadius(); p.angle = angleOf (norm); p.gap = 3.5f * s;
+    p.colour = colour;
+    p.alpha = pillAlpha() * (((true)) ? 1.0f : 0.35f);
+    p.visible = p.alpha > 0.001f;
+    return p;
 }
 
 void Knob::mouseDown (const MouseEvent& e)
 {
+    touchPill();
     if (param == nullptr) return;
     if (e.mods.isPopupMenu()) { ed.showParamMidiMenu (param); return; }
     dragging = true; dragStart = norm;
@@ -213,6 +215,7 @@ void Knob::mouseDrag (const MouseEvent& e)
 
 void Knob::mouseUp (const MouseEvent& e)
 {
+    touchPill();
     if (! dragging) return;
     dragging = false;
     att->endGesture();
@@ -221,12 +224,14 @@ void Knob::mouseUp (const MouseEvent& e)
 
 void Knob::mouseDoubleClick (const MouseEvent& e)
 {
+    touchPill();
     if (param == nullptr || e.mods.isPopupMenu()) return;
     att->setValueAsCompleteGesture (param->convertFrom0to1 (param->getDefaultValue()));
 }
 
 void Knob::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
 {
+    touchPill();
     if (param == nullptr) return;
     const float step = (e.mods.isShiftDown() ? 0.01f : 0.04f) * (w.deltaY >= 0 ? 1.0f : -1.0f) * jmin (1.0f, std::abs (w.deltaY) * 4.0f);
     att->setValueAsCompleteGesture (param->convertFrom0to1 (jlimit (0.0f, 1.0f, norm + step)));
@@ -255,6 +260,7 @@ PreMixEditor::PreMixEditor (PreMixProcessor& p)
     highKnob.attach (ap.getParameter ("high"));
     mixKnob.attach (ap.getParameter ("mix"));
     for (auto* k : { &inKnob, &outKnob, &hpfKnob, &lowKnob, &highKnob, &mixKnob }) addAndMakeVisible (k);
+    addAndMakeVisible (pills);
 
     for (auto* prm : proc.getParameters()) lastParamValues.push_back (prm->getValue());
     powerLed = proc.pPower->load() > 0.5f ? 1.0f : 0.0f;
@@ -300,6 +306,8 @@ void PreMixEditor::resized()
     knobAt (lowKnob, 530, 420, 30);
     knobAt (highKnob, 1070, 420, 30);
     knobAt (mixKnob, 1160, 420, 30);
+    pills.setBounds (getLocalBounds());
+    pills.toFront (false);
 }
 
 //------------------------------------------------------------------ dessin de la façade
@@ -933,4 +941,5 @@ void PreMixEditor::timerCallback()
     if (std::abs (hl - heatLed) > 0.004f) { heatLed = hl; askRepaint (R (1436, 120, 104, 100).toNearestInt()); }
 
     for (auto* k : { &inKnob, &outKnob, &hpfKnob, &lowKnob, &highKnob, &mixKnob }) k->tick();
+    pills.update();
 }
