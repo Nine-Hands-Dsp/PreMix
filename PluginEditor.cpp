@@ -609,7 +609,7 @@ void PreMixEditor::paintRack (Graphics& g)
     paintColumnLabel (g, 112, 274, "GAIN");
     paintButton (g, autoRect(), "AUTO", proc.pAuto->load() > 0.5f);
     paintColumnLabel (g, 112, 384, "OVERSAMPLE");
-    paintButton (g, osRect(), "4x OS", proc.pOs->load() > 0.5f);
+    paintButton (g, osRect(), String (jmax (2, proc.osFactorShown.load())) + "x OS", proc.pOs->load() > 0.5f);
     paintSeg (g, kModeCx, kModeY, { "TRACK", "BUS" }, proc.pBus->load() > 0.5f ? 1 : 0, "", kModeW);
     paintColumnLabel (g, kModeCx, 274, "MODE");
     paintColumnLabel (g, 1488, 384, "TRANSFORMER");

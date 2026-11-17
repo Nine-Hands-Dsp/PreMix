@@ -17,7 +17,7 @@ Préampli de console VST3 (Windows et macOS), analogique et numérique, dans l'e
 - **INPUT** (±24 dB) pour pousser la console, **OUTPUT** (±24 dB), **AUTO** (la sortie compense INPUT), **MIX** parallèle sans décalage de phase.
 - **TRACK / BUS** : en BUS, ampli de sommation, transformateur de sortie et diaphonie entre canaux. **XFMR** : transformateur(s) en ou hors circuit (le fer sature d'abord dans le grave).
 - **HPF** (Off à 400 Hz), **LOW** et **HIGH** (±12 dB) aux fréquences et aux formes de chaque console.
-- VU à cadran crème rétroéclairé (entrée ou sortie d'un clic), voyant DRIVE, suréchantillonnage 4x (bouton 4x OS).
+- VU à cadran crème rétroéclairé (entrée ou sortie d'un clic), voyant DRIVE, suréchantillonnage 4x à phase linéaire et latence entière (2x à 88,2 / 96 kHz), ADAA quand il est coupé.
 - 15 presets d'usine, sauvegarde et chargement de vos presets (`Documents/Nine Hands DSP/PreMix`).
 - MIDI Learn sur tous les réglages (aucun CC par défaut), fenêtre redimensionnable de 60 à 150 %, réglage Glow, anti-gel v2.
 
@@ -46,3 +46,5 @@ cmake --build build --config Release
 | Version | Changements |
 |---|---|
 | 1.0.0 | Première version : six consoles (Tube, Transistor, Op-Amp, Neve VR Legend, SSL 4000 G, Digital), TRACK / BUS, XFMR, HPF, LOW / HIGH, MIX, AUTO GAIN, suréchantillonnage 4x, presets, MIDI Learn, anti-gel v2. |
+| 1.0.1 | Nouveau potard de la série rack (alu anodisé noir, anneau lumineux, valeur en pastille). |
+| 1.0.2 | Moteur audio revu : MIX et POWER exactement en phase (latence entière, plus de filtrage en peigne dans l'aigu en parallèle), transformateur à flux (distorsion en 1 / f² comme un vrai fer), liaison anti-continu avant le fer, anticrénelage ADAA sans suréchantillonnage (+14 à +20 dB de propreté), suréchantillonnage adapté à la fréquence du projet, tanh rapide de précision (-148 dB) : environ 30 % de processeur en moins. |
