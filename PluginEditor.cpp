@@ -11,8 +11,8 @@ using PmMenu::fnt;
 //==============================================================================
 namespace
 {
-    const Colour cAccent (0xffffa630), cText (0xffcdd3de), cTextHi (0xffe8ecf2), cDim (0xff828b99),
-                 cSegBg (0xff121418), cSegBorder (0xff3a3f48),
+    const Colour cAccent (0xffffa630), cText (0xffe4e8ef), cTextHi (0xfff7f9fc), cDim (0xffa4adbb),
+                 cSegBg (0xff0c0d10), cSegBorder (0xff474d58),
                  cVuInk (0xff2b1e10), cVuRed (0xffc0331d);
 
     double nowS() { return Time::getMillisecondCounterHiRes() * 0.001; }
@@ -45,7 +45,7 @@ namespace
             const float rowTone = nd (rng) * 0.9f;
             for (int x = 0; x < W; ++x)
             {
-                const float v = 44.0f + row[(size_t) x] * 14.0f + rowTone + nd (rng) * 1.3f;
+                const float v = 43.0f + row[(size_t) x] * 17.0f + rowTone + nd (rng) * 1.4f;
                 const uint8 a = (uint8) jlimit (0, 255, (int) v), b = (uint8) jlimit (0, 255, (int) (v + 3.0f)), c = (uint8) jlimit (0, 255, (int) (v + 9.0f));
                 bd.setPixelColour (x, y, Colour (a, b, c));
             }
@@ -57,14 +57,17 @@ namespace
     void paintLight (Graphics& g, Rectangle<float> r)
     {
         const float d = r.getWidth() + r.getHeight();
-        ColourGradient lit (Colours::white.withAlpha (0.055f), r.getX(), r.getY(),
-                            Colours::black.withAlpha (0.16f), r.getX() + d * 0.5f, r.getY() + d * 0.5f, false);
+        // source sur la diagonale exacte du coin haut gauche : même pente en x et en y (45°)
+        const float m = jmax (r.getWidth(), r.getHeight());
+        ColourGradient lit (Colours::white.withAlpha (0.14f), r.getX(), r.getY(),
+                            Colours::black.withAlpha (0.42f), r.getX() + m, r.getY() + m, false);
+        lit.addColour (0.35, Colours::transparentBlack);
         g.setGradientFill (lit);
         g.fillRect (r);
         const float c = d * 0.38f;
         ColourGradient sat (Colours::transparentWhite, r.getX() + c * 0.5f - d * 0.06f, r.getY() + c * 0.5f - d * 0.06f,
                             Colours::transparentWhite, r.getX() + c * 0.5f + d * 0.06f, r.getY() + c * 0.5f + d * 0.06f, false);
-        sat.addColour (0.5, Colours::white.withAlpha (0.035f));
+        sat.addColour (0.5, Colours::white.withAlpha (0.05f));
         g.setGradientFill (sat);
         g.fillRect (r);
     }
@@ -320,15 +323,17 @@ void PreMixEditor::paintScale (Graphics& g, Point<float> c, float r, int ticks, 
         const float a = MathConstants<float>::pi * (-0.75f + 1.5f * (float) i / (float) (ticks - 1));
         const float r1 = r + (big ? 10.0f : 7.0f), r2 = r + (big ? 20.0f : 12.0f);
         const bool major = i % labelEvery == 0 || i == ticks - 1;
+        const Line<float> ln (c + Point<float> (std::sin (a), -std::cos (a)) * r1 * s, c + Point<float> (std::sin (a), -std::cos (a)) * r2 * s);
+        const float o = jmax (1.0f, 1.1f * s), w = (major && big ? 2.0f : 1.3f) * s;
+        g.setColour (Colours::black.withAlpha (0.6f));
+        g.drawLine (Line<float> (ln.getStart().translated (o, o), ln.getEnd().translated (o, o)), w);
         g.setColour (major ? cText : cDim);
-        g.drawLine (Line<float> (c + Point<float> (std::sin (a), -std::cos (a)) * r1 * s, c + Point<float> (std::sin (a), -std::cos (a)) * r2 * s),
-                    (major && big ? 2.0f : 1.2f) * s);
+        g.drawLine (ln, w);
         if (big && i % labelEvery == 0 && i / labelEvery < labels.size())
         {
-            g.setColour (cDim);
             g.setFont (font (0, 13 * s));
             const auto t = c + Point<float> (std::sin (a), -std::cos (a)) * (r + 38.0f) * s;
-            g.drawText (labels[i / labelEvery], Rectangle<float> (44 * s, 16 * s).withCentre (t), Justification::centred, false);
+            printText (g, labels[i / labelEvery], Rectangle<float> (44 * s, 16 * s).withCentre (t), Justification::centred, cDim);
         }
     }
 }
@@ -360,9 +365,8 @@ void PreMixEditor::paintLed (Graphics& g, Point<float> c, float level)
 void PreMixEditor::paintColumnLabel (Graphics& g, float cx, float y, const String& t)
 {
     const float s = sc();
-    g.setColour (cDim);
     g.setFont (font (2, 10 * s).withExtraKerningFactor (0.06f));
-    g.drawText (t, R (cx - 70, y, 140, 14), Justification::centred, false);
+    printText (g, t, R (cx - 70, y, 140, 14), Justification::centred, cDim);
 }
 
 void PreMixEditor::paintSeg (Graphics& g, float cx, float y, const StringArray& opts, int sel, const String& label, float w)
@@ -373,11 +377,10 @@ void PreMixEditor::paintSeg (Graphics& g, float cx, float y, const StringArray& 
     g.setFont (font (2, 12 * s).withExtraKerningFactor (0.08f));
     g.drawText (label, R (cx - 100, y - 24, 200, 16), Justification::centred, false);
     const auto all = R (cx - w * n * 0.5f, y, w * n, 30);
-    g.setColour (Colours::white.withAlpha (0.05f));
-    g.fillRoundedRectangle (all.translated (0, 1.0f), 6 * s);
     g.setColour (cSegBg);
     g.fillRoundedRectangle (all, 6 * s);
-    g.setColour (cSegBorder);
+    ColourGradient edge (Colours::white.withAlpha (0.22f), all.getX(), all.getY(), cSegBorder.withAlpha (0.5f), all.getX() + all.getHeight(), all.getBottom(), false);
+    g.setGradientFill (edge);
     g.drawRoundedRectangle (all.reduced (0.5f), 6 * s, 1.0f);
     for (int i = 0; i < n; ++i)
     {
@@ -403,16 +406,18 @@ void PreMixEditor::paintSeg (Graphics& g, float cx, float y, const StringArray& 
 void PreMixEditor::paintButton (Graphics& g, Rectangle<float> r, const String& t, bool on)
 {
     const float s = sc();
-    g.setColour (Colours::white.withAlpha (0.05f));
-    g.fillRoundedRectangle (r.translated (0, 1.0f), 6 * s);
     if (on)
     {
         g.setColour (cAccent.withAlpha (0.30f * glow()));
         g.fillRoundedRectangle (r.expanded (3 * s), 8 * s);
     }
-    g.setColour (on ? cAccent : Colour (0xff181b20));
+    // bouton bombé : plus clair en haut à gauche (lumière à 45°), arête claire du côté de la lumière
+    const Colour base = on ? cAccent : Colour (0xff1d2026);
+    ColourGradient body (base.brighter (on ? 0.12f : 0.25f), r.getX(), r.getY(), base.darker (on ? 0.18f : 0.45f), r.getX() + r.getHeight(), r.getBottom(), false);
+    g.setGradientFill (body);
     g.fillRoundedRectangle (r, 6 * s);
-    g.setColour (on ? cAccent.brighter (0.2f) : cSegBorder);
+    ColourGradient edge (Colours::white.withAlpha (on ? 0.45f : 0.25f), r.getX(), r.getY(), Colours::black.withAlpha (0.5f), r.getX() + r.getHeight(), r.getBottom(), false);
+    g.setGradientFill (edge);
     g.drawRoundedRectangle (r.reduced (0.5f), 6 * s, 1.0f);
     g.setColour (on ? Colour (0xff140c02) : cText);
     g.setFont (font (2, 12 * s));
@@ -423,13 +428,16 @@ void PreMixEditor::paintVu (Graphics& g)
 {
     const float s = sc();
     const auto v = vuRect();
-    // boîtier
-    g.setColour (Colours::black.withAlpha (0.5f));
-    g.fillRoundedRectangle (v.expanded (10 * s).translated (5 * s, 7 * s), 12 * s);
-    g.setColour (Colour (0xff141619));
-    g.fillRoundedRectangle (v.expanded (10 * s), 10 * s);
-    g.setColour (Colour (0xff4a505a));
-    g.drawRoundedRectangle (v.expanded (10 * s).reduced (0.5f), 10 * s, 1.2f);
+    // boîtier : métal sombre éclairé du haut à gauche, arête claire côté lumière
+    {
+        const auto b = v.expanded (10 * s);
+        ColourGradient body (Colour (0xff23262c), b.getX(), b.getY(), Colour (0xff0c0d10), b.getX() + b.getHeight(), b.getBottom(), false);
+        g.setGradientFill (body);
+        g.fillRoundedRectangle (b, 10 * s);
+        ColourGradient edge (Colours::white.withAlpha (0.30f), b.getX(), b.getY(), Colours::black.withAlpha (0.6f), b.getX() + b.getHeight(), b.getBottom(), false);
+        g.setGradientFill (edge);
+        g.drawRoundedRectangle (b.reduced (0.6f), 10 * s, 1.2f * jmax (1.0f, s));
+    }
     // cadran crème rétroéclairé (lampe ambrée derrière le cadran, en bas au centre)
     const float lit = (0.35f + 0.65f * powerLed) * (0.70f + 0.30f * glow());
     {
@@ -509,51 +517,138 @@ void PreMixEditor::paintVu (Graphics& g)
     g.restoreState();
 }
 
-void PreMixEditor::paintRack (Graphics& g)
+// ombre portée douce, lumière à 45° en haut à gauche : décalage identique en x et en y vers le bas à droite.
+// Deux couches : ombre de contact (courte, dense) et ombre portée (longue, diffuse).
+void PreMixEditor::castShadow (Graphics& g, const Path& p, float lift) const
+{
+    const float s = sc();
+    auto layer = [&] (float radius, float off, float alpha)
+    {
+        const int o = jmax (1, (int) std::round (off * s));
+        DropShadow (Colours::black.withAlpha (alpha), jmax (1, (int) std::round (radius * s)), { o, o }).drawForPath (g, p);
+    };
+    // occlusion ambiante : assombrissement tout autour de la pièce, sans décalage (la façade reçoit
+    // moins de lumière au pied de chaque élément), puis ombre de contact et ombre portée à 45°
+    auto ao = [&] (float radius, float alpha)
+    {
+        DropShadow (Colours::black.withAlpha (alpha), jmax (1, (int) std::round (radius * s)), { 0, 0 }).drawForPath (g, p);
+    };
+    ao (14.0f * lift, 0.55f);
+    ao (5.0f * lift, 0.65f);
+    layer (3.0f * lift, 1.6f * lift, 0.70f);
+    layer (13.0f * lift, 7.0f * lift, 0.70f);
+}
+
+// texte sérigraphié : légère ombre portée à 45° pour le détacher du métal
+void PreMixEditor::printText (Graphics& g, const String& t, Rectangle<float> r, Justification j, Colour c) const
+{
+    const float o = jmax (1.0f, 1.1f * sc());
+    g.setColour (Colours::black.withAlpha (0.62f * c.getFloatAlpha()));
+    g.drawText (t, r.translated (o, o), j, false);
+    g.setColour (c);
+    g.drawText (t, r, j, false);
+}
+
+static Path roundRect (Rectangle<float> r, float c) { Path p; p.addRoundedRectangle (r, c); return p; }
+static Path disc (Point<float> c, float d) { Path p; p.addEllipse (Rectangle<float> (d, d).withCentre (c)); return p; }
+
+// couche fixe : métal, lumière, oreilles, inscriptions, graduations et ombres portées des éléments
+void PreMixEditor::paintStatic (Graphics& g, bool withShadows)
 {
     const float s = sc();
     const auto rack = R (0, 0, 1600, 500);
     g.setTiledImageFill (brushed, 0, 0, 1.0f);
     g.fillRect (rack);
     paintLight (g, rack);
-    // oreilles de rack (sans vis)
+    // oreilles de rack (sans vis) : lumières creusées, ombre du côté de la lumière
     for (float ex : { 0.0f, 1554.0f })
     {
-        g.setColour (Colours::black.withAlpha (0.18f));
+        g.setColour (Colours::black.withAlpha (0.22f));
         g.fillRect (R (ex, 0, 46, 500));
         for (float yy : { 70.0f, 430.0f })
         {
-            g.setColour (Colour (0xff0a0b0d));
-            g.fillRoundedRectangle (R (ex + 14, yy - 18, 18, 36), 9 * s);
-            g.setColour (Colours::white.withAlpha (0.08f));
-            g.drawRoundedRectangle (R (ex + 14, yy - 18, 18, 36).translated (0.5f * s, 1.0f * s), 9 * s, 1.0f);
+            const auto h = R (ex + 14, yy - 18, 18, 36);
+            g.setColour (Colour (0xff050607));
+            g.fillRoundedRectangle (h, 9 * s);
+            g.setColour (Colours::black.withAlpha (0.7f));
+            g.drawRoundedRectangle (h.translated (1.0f * s, 1.0f * s).reduced (1.0f * s), 8 * s, 2.0f * s);
+            g.setColour (Colours::white.withAlpha (0.14f));
+            g.drawRoundedRectangle (h.translated (0.8f * s, 0.8f * s), 9 * s, 1.0f);
         }
     }
-    g.setColour (Colour (0xff141619)); g.fillRect (R (45, 0, 2, 500)); g.fillRect (R (1553, 0, 2, 500));
-    g.setColour (Colour (0xff434852)); g.fillRect (R (47, 0, 1, 500)); g.fillRect (R (1555, 0, 1, 500));
+    g.setColour (Colour (0xff0d0e10)); g.fillRect (R (45, 0, 2, 500)); g.fillRect (R (1553, 0, 2, 500));
+    g.setColour (Colour (0xff5a606b)); g.fillRect (R (47, 0, 1, 500)); g.fillRect (R (1555, 0, 1, 500));
 
     // en-tête : nom, sous-titre, logo
-    g.setColour (cTextHi);
     g.setFont (font (2, 34 * s));
-    g.drawText ("PreMix", R (80, 22, 300, 44), Justification::centredLeft, false);
-    g.setColour (cDim);
+    printText (g, "PreMix", R (80, 22, 300, 44), Justification::centredLeft, cTextHi);
     g.setFont (font (1, 12 * s).withExtraKerningFactor (0.1f));
-    g.drawText ("ANALOG & DIGITAL CONSOLE PREAMP", R (80, 66, 400, 18), Justification::centredLeft, false);
+    printText (g, "ANALOG & DIGITAL CONSOLE PREAMP", R (80, 66, 400, 18), Justification::centredLeft, cDim);
     if (auto* lg = logo.get())
-        lg->drawWithin (g, R (1270, 38, 250, 22), RectanglePlacement::xRight | RectanglePlacement::yMid, 0.92f);
-    g.setColour (Colour (0xff1c1f24)); g.fillRect (R (80, 100, 1440, 1));
-    g.setColour (Colour (0xff40454e)); g.fillRect (R (80, 101, 1440, 1));
+    {
+        const auto lr = R (1270, 38, 250, 22);
+        if (withShadows)
+        {
+            Image li (Image::ARGB, jmax (1, (int) lr.getWidth()), jmax (1, (int) lr.getHeight()), true);
+            { Graphics lg2 (li); lg->drawWithin (lg2, li.getBounds().toFloat(), RectanglePlacement::xRight | RectanglePlacement::yMid, 1.0f); }
+            g.setColour (Colours::black.withAlpha (0.6f));
+            g.drawImageAt (li.convertedToFormat (Image::SingleChannel), (int) (lr.getX() + 1.1f * s), (int) (lr.getY() + 1.1f * s), true);
+        }
+        lg->drawWithin (g, lr, RectanglePlacement::xRight | RectanglePlacement::yMid, 0.95f);
+    }
+    // filet gravé sous l'en-tête (creux : bord sombre en haut, arête claire en bas)
+    g.setColour (Colour (0xff0b0c0e)); g.fillRect (R (80, 100, 1440, 1));
+    g.setColour (Colour (0xff59606b)); g.fillRect (R (80, 101, 1440, 1));
 
+    // ombres portées des éléments posés sur la façade
+    if (withShadows)
+    {
+        const auto v = vuRect().expanded (10 * s);
+        castShadow (g, roundRect (v, 10 * s), 1.8f);
+        castShadow (g, roundRect (pill().expanded (1.0f), pill().getHeight() * 0.5f), 0.9f);
+        for (auto r : { autoRect(), osRect(), xfmrRect() }) castShadow (g, roundRect (r, 6 * s), 0.8f);
+        castShadow (g, roundRect (R (kConsoleCx - kConsoleW * 3.0f, kConsoleY, kConsoleW * 6.0f, 30), 6 * s), 0.8f);
+        castShadow (g, roundRect (R (kModeCx - kModeW, kModeY, kModeW * 2.0f, 30), 6 * s), 0.8f);
+        for (auto c : { Point<float> (112 * s, 170 * s), Point<float> (1488 * s, 170 * s) }) castShadow (g, disc (c, 17 * s), 0.6f);
+    }
+
+    // graduations et noms des potards
+    const StringArray dbLabels { "-24", "-16", "-8", "0", "+8", "+16", "+24" };
+    paintScale (g, { 290 * s, 260 * s }, 92, 13, dbLabels, 2);
+    paintScale (g, { 1310 * s, 260 * s }, 92, 13, dbLabels, 2);
+    for (auto x : { 440.0f, 530.0f, 1070.0f, 1160.0f }) paintScale (g, { x * s, 420 * s }, 30, 11, {}, 5);
+    g.setFont (font (2, 15 * s).withExtraKerningFactor (0.06f));
+    printText (g, "INPUT", R (190, 396, 200, 20), Justification::centred, cTextHi);
+    printText (g, "OUTPUT", R (1210, 396, 200, 20), Justification::centred, cTextHi);
+    g.setFont (font (2, 12 * s).withExtraKerningFactor (0.06f));
+    printText (g, "HPF", R (390, 468, 100, 16), Justification::centred, cText);
+    printText (g, "LOW", R (480, 468, 100, 16), Justification::centred, cText);
+    printText (g, "HIGH", R (1020, 468, 100, 16), Justification::centred, cText);
+    printText (g, "MIX", R (1110, 468, 100, 16), Justification::centred, cText);
+    g.setFont (font (2, 12 * s).withExtraKerningFactor (0.08f));
+    printText (g, "CONSOLE", R (kConsoleCx - 100, kConsoleY - 24, 200, 16), Justification::centred, cText);
+    g.setFont (font (2, 11 * s).withExtraKerningFactor (0.06f));
+    printText (g, "POWER", R (62, 190, 100, 16), Justification::centred, cText);
+    printText (g, "DRIVE", R (1438, 190, 100, 16), Justification::centred, cText);
+    paintColumnLabel (g, 112, 274, "GAIN");
+    paintColumnLabel (g, 112, 384, "OVERSAMPLE");
+    paintColumnLabel (g, kModeCx, 274, "MODE");
+    paintColumnLabel (g, 1488, 384, "TRANSFORMER");
+}
+
+// couche qui bouge : pastille de presets, VU, sélecteurs, boutons, voyants
+void PreMixEditor::paintRack (Graphics& g)
+{
+    const float s = sc();
     // barre de presets / ligne d'état (même pastille)
     {
         const auto p = pill();
-        g.setColour (Colours::white.withAlpha (0.06f));
-        g.fillRoundedRectangle (p.translated (0, 1.0f), p.getHeight() * 0.5f);
-        g.setColour (Colour (0xff0a0b0d));
+        g.setColour (Colour (0xff050608));
         g.fillRoundedRectangle (p.expanded (1.0f), p.getHeight() * 0.5f + 1.0f);
-        g.setColour (Colour (0xff0d0f12));
+        ColourGradient face (Colour (0xff15181d), p.getX(), p.getY(), Colour (0xff07080a), p.getX(), p.getBottom(), false);
+        g.setGradientFill (face);
         g.fillRoundedRectangle (p, p.getHeight() * 0.5f);
-        g.setColour (Colour (0xff3a3f48));
+        g.setColour (Colour (0xff4a505b));
         g.drawRoundedRectangle (p.reduced (0.5f), p.getHeight() * 0.5f, 1.0f);
         const float a = 1.0f - statusAlpha;
         g.setFont (font (1, 22 * s));
@@ -570,7 +665,7 @@ void PreMixEditor::paintRack (Graphics& g)
                 const float cx = r.getCentreX() + (side == 0 ? 3.0f : -3.0f) * s, cy = r.getCentreY(), h = 5.5f * s;
                 if (side == 0) t.addTriangle (cx + h * 0.6f, cy - h, cx + h * 0.6f, cy + h, cx - h * 0.8f, cy);
                 else           t.addTriangle (cx - h * 0.6f, cy - h, cx - h * 0.6f, cy + h, cx + h * 0.8f, cy);
-                g.setColour ((hl ? Colours::white : cText.withAlpha (0.6f)).withMultipliedAlpha (a));
+                g.setColour ((hl ? Colours::white : cText.withAlpha (0.7f)).withMultipliedAlpha (a));
                 g.fillPath (t);
             }
         }
@@ -581,45 +676,40 @@ void PreMixEditor::paintRack (Graphics& g)
         }
     }
 
-    // graduations et noms des potards
-    const StringArray dbLabels { "-24", "-16", "-8", "0", "+8", "+16", "+24" };
-    paintScale (g, { 290 * s, 260 * s }, 92, 13, dbLabels, 2);
-    paintScale (g, { 1310 * s, 260 * s }, 92, 13, dbLabels, 2);
-    for (auto x : { 440.0f, 530.0f, 1070.0f, 1160.0f }) paintScale (g, { x * s, 420 * s }, 30, 11, {}, 5);
-    g.setColour (cText);
-    g.setFont (font (2, 15 * s).withExtraKerningFactor (0.06f));
-    g.drawText ("INPUT", R (190, 396, 200, 20), Justification::centred, false);
-    g.drawText ("OUTPUT", R (1210, 396, 200, 20), Justification::centred, false);
-    g.setFont (font (2, 12 * s).withExtraKerningFactor (0.06f));
-    g.drawText ("HPF", R (390, 468, 100, 16), Justification::centred, false);
-    g.drawText ("LOW", R (480, 468, 100, 16), Justification::centred, false);
-    g.drawText ("HIGH", R (1020, 468, 100, 16), Justification::centred, false);
-    g.drawText ("MIX", R (1110, 468, 100, 16), Justification::centred, false);
-
     paintVu (g);
-    paintSeg (g, kConsoleCx, kConsoleY, { "TUBE", "TRANS", "OP-AMP", "NEVE VR", "SSL G", "DIGITAL" }, (int) proc.pModel->load(), "CONSOLE", kConsoleW);
-
-    // colonne gauche : POWER, AUTO GAIN, suréchantillonnage ; droite : DRIVE, TRACK / BUS, transformateur
+    paintSeg (g, kConsoleCx, kConsoleY, { "TUBE", "TRANS", "OP-AMP", "NEVE VR", "SSL G", "DIGITAL" }, (int) proc.pModel->load(), "", kConsoleW);
     paintLed (g, { 112 * s, 170 * s }, powerLed);
     paintLed (g, { 1488 * s, 170 * s }, heatLed);
-    g.setColour (cText);
-    g.setFont (font (2, 11 * s).withExtraKerningFactor (0.06f));
-    g.drawText ("POWER", R (62, 190, 100, 16), Justification::centred, false);
-    g.drawText ("DRIVE", R (1438, 190, 100, 16), Justification::centred, false);
-    paintColumnLabel (g, 112, 274, "GAIN");
     paintButton (g, autoRect(), "AUTO", proc.pAuto->load() > 0.5f);
-    paintColumnLabel (g, 112, 384, "OVERSAMPLE");
     paintButton (g, osRect(), String (jmax (2, proc.osFactorShown.load())) + "x OS", proc.pOs->load() > 0.5f);
     paintSeg (g, kModeCx, kModeY, { "TRACK", "BUS" }, proc.pBus->load() > 0.5f ? 1 : 0, "", kModeW);
-    paintColumnLabel (g, kModeCx, 274, "MODE");
-    paintColumnLabel (g, 1488, 384, "TRANSFORMER");
     paintButton (g, xfmrRect(), "XFMR", proc.pXfmr->load() > 0.5f);
+}
+
+// cache de la couche fixe, à la résolution physique de l'écran (reconstruit par le timer seulement)
+void PreMixEditor::buildStatic (float physicalScale)
+{
+    const int w = getWidth(), h = getHeight();
+    if (w <= 0 || h <= 0) return;
+    const float ps = jlimit (1.0f, 4.0f, physicalScale);
+    Image img (Image::RGB, (int) std::ceil (w * ps), (int) std::ceil (h * ps), true);
+    {
+        Graphics gi (img);
+        gi.addTransform (AffineTransform::scale (ps));
+        gi.fillAll (Colour (0xff15171a));
+        paintStatic (gi, true);
+    }
+    staticImg = img; staticW = w; staticH = h; staticScale = ps;
 }
 
 void PreMixEditor::paint (Graphics& g)
 {
     lastPaint = nowS(); pendingSince = 0;
     g.fillAll (Colour (0xff15171a));
+    if (staticImg.isValid() && staticW == getWidth() && staticH == getHeight())
+        g.drawImage (staticImg, getLocalBounds().toFloat());
+    else
+        paintStatic (g, false);                // en attendant le cache (quelques images) : sans ombres
     paintRack (g);
 }
 
@@ -941,5 +1031,18 @@ void PreMixEditor::timerCallback()
     if (std::abs (hl - heatLed) > 0.004f) { heatLed = hl; askRepaint (R (1436, 120, 104, 100).toNearestInt()); }
 
     for (auto* k : { &inKnob, &outKnob, &hpfKnob, &lowKnob, &highKnob, &mixKnob }) k->tick();
+
+    // couche fixe (métal, inscriptions, ombres) : reconstruite quelques images après un changement
+    // de taille ou d'échelle d'écran, jamais dans paint()
+    if (t - lastScaleCheck > 0.25)
+    {
+        lastScaleCheck = t;
+        physScale = jmax (1.0f, (float) Component::getApproximateScaleFactorForComponent (this));
+    }
+    if (staticW != getWidth() || staticH != getHeight() || std::abs (staticScale - physScale) > 0.01f)
+    {
+        if (++staticSettle >= 3) { staticSettle = 0; buildStatic (physScale); repaint(); }
+    }
+    else staticSettle = 0;
     pills.update();
 }

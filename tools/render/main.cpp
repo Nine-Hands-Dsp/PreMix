@@ -348,16 +348,16 @@ int main()
     ed.setSize (1600, 500);
     for (int i = 0; i < 40; ++i) { auto z = sine (1000, -26, 0.02, fs); run (p, z); ed.timerCallback(); }
     ed.statusTime = -10; ed.statusAlpha = 0;
-    snap (ed, "PreMix_apercu.png", 1.0f);
-    snap (ed, "PreMix_apercu_2x.png", 2.0f);
+    ed.buildStatic (1.0f); snap (ed, "PreMix_apercu.png", 1.0f);
+    ed.buildStatic (2.0f); snap (ed, "PreMix_apercu_2x.png", 2.0f);
     ed.showStatus ("INPUT   +8.0 dB"); ed.statusAlpha = 1.0f; ed.repaint();
     snap (ed, "PreMix_status_2x.png", 2.0f);
     ed.statusTime = -10; ed.statusAlpha = 0; ed.repaint();
     set (p, "model", 4); set (p, "bus", 1);
     for (int i = 0; i < 20; ++i) { auto z = sine (1000, -14, 0.02, fs); run (p, z); ed.timerCallback(); }
     ed.statusTime = -10; ed.statusAlpha = 0; ed.repaint();
-    snap (ed, "PreMix_apercu_ssl.png", 1.0f);
+    ed.buildStatic (1.0f); snap (ed, "PreMix_apercu_ssl.png", 1.0f);
     ed.setSize (960, 300);
-    snap (ed, "PreMix_60.png", 1.0f);
+    ed.buildStatic (1.0f); snap (ed, "PreMix_60.png", 1.0f);
     return 0;
 }

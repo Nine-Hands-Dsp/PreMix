@@ -84,13 +84,28 @@ namespace nhrack
             g.setColour (Colours::white.withAlpha (al)); g.fillEllipse (Rectangle<float> (dr * 1.8f, dr * 1.8f).withCentre (e));
         }
         const float rb = k.ring * 0.80f, rf = faceRadius (k.ring);
-        // ombre portée vers le bas à droite
+        // ombres vers le bas à droite (lumière à 45° en haut à gauche) : ombre portée longue et douce,
+        // puis ombre de contact courte et dense au pied du bouton
         {
-            const auto sc = k.c + Point<float> (1.0f, 1.0f) * (0.07f * rb);
-            ColourGradient sh (Colours::black.withAlpha (0.7f * al), sc.x, sc.y, Colours::transparentBlack, sc.x + rb * 1.22f, sc.y, true);
-            sh.addColour (0.70, Colours::black.withAlpha (0.42f * al));
+            // occlusion ambiante centrée : la façade s'assombrit tout autour du pied du bouton
+            {
+                ColourGradient ao (Colours::black.withAlpha (0.80f * al), k.c.x, k.c.y, Colours::transparentBlack, k.c.x + rb * 1.21f, k.c.y, true);
+                ao.addColour (0.80, Colours::black.withAlpha (0.68f * al));
+                ao.addColour (0.92, Colours::black.withAlpha (0.28f * al));
+                g.setGradientFill (ao);
+                g.fillEllipse (Rectangle<float> (rb * 2.42f, rb * 2.42f).withCentre (k.c));
+            }
+            const auto sc = k.c + Point<float> (1.0f, 1.0f) * (0.26f * rb);
+            ColourGradient sh (Colours::black.withAlpha (0.72f * al), sc.x, sc.y, Colours::transparentBlack, sc.x + rb * 1.36f, sc.y, true);
+            sh.addColour (0.62, Colours::black.withAlpha (0.55f * al));
+            sh.addColour (0.82, Colours::black.withAlpha (0.16f * al));
             g.setGradientFill (sh);
-            g.fillEllipse (Rectangle<float> (rb * 2.44f, rb * 2.44f).withCentre (sc));
+            g.fillEllipse (Rectangle<float> (rb * 2.68f, rb * 2.68f).withCentre (sc));
+            const auto cc = k.c + Point<float> (1.0f, 1.0f) * (0.05f * rb);
+            ColourGradient ct (Colours::black.withAlpha (0.85f * al), cc.x, cc.y, Colours::transparentBlack, cc.x + rb * 1.10f, cc.y, true);
+            ct.addColour (0.86, Colours::black.withAlpha (0.65f * al));
+            g.setGradientFill (ct);
+            g.fillEllipse (Rectangle<float> (rb * 2.2f, rb * 2.2f).withCentre (cc));
         }
         // flanc biseauté (clair en haut à gauche)
         {
@@ -99,8 +114,8 @@ namespace nhrack
             g.fillEllipse (Rectangle<float> (rb * 2, rb * 2).withCentre (k.c));
             g.setOpacity (1.0f);
             Path hl; hl.addCentredArc (k.c.x, k.c.y, rb - 0.6f * s, rb - 0.6f * s, 0.0f, -MathConstants<float>::pi * 0.75f, MathConstants<float>::pi * 0.05f, true);
-            g.setColour (Colours::white.withAlpha (0.16f * al));
-            g.strokePath (hl, PathStrokeType (0.9f * s, PathStrokeType::curved, PathStrokeType::rounded));
+            g.setColour (Colours::white.withAlpha (0.26f * al));
+            g.strokePath (hl, PathStrokeType (1.0f * s, PathStrokeType::curved, PathStrokeType::rounded));
         }
         // face anodisée
         const auto fr = Rectangle<float> (rf * 2, rf * 2).withCentre (k.c);
