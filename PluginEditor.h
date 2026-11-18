@@ -102,6 +102,14 @@ private:
 
     // façade
     void paintRack (juce::Graphics&);
+    void paintStatic (juce::Graphics&, bool withShadows);
+    void buildStatic (float physicalScale);
+    void castShadow (juce::Graphics&, const juce::Path&, float lift) const;
+    void printText (juce::Graphics&, const juce::String&, juce::Rectangle<float>, juce::Justification, juce::Colour) const;
+    juce::Image staticImg;
+    int staticW = 0, staticH = 0, staticSettle = 0;
+    float staticScale = 0.0f, physScale = 1.0f;
+    double lastScaleCheck = 0.0;
     void paintScale (juce::Graphics&, juce::Point<float> c, float r, int ticks, const juce::StringArray& labels, int labelEvery);
     void paintVu (juce::Graphics&);
     void paintLed (juce::Graphics&, juce::Point<float> c, float level);
