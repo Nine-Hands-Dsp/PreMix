@@ -1,4 +1,6 @@
 #include "PluginEditor.h"
+#include "NineHandsDefaultSize.h"
+#include "NineHandsStatusText.h"
 #include "BinaryData.h"
 #include <random>
 
@@ -269,9 +271,9 @@ PreMixEditor::PreMixEditor (PreMixProcessor& p)
     powerLed = proc.pPower->load() > 0.5f ? 1.0f : 0.0f;
 
     setResizable (true, true);
-    const int idx = proc.uiSizeIdx.load();
+    const int idx = nhsize::openIndex ("PreMix", proc.uiSizeIdx.load(), 3);   // taille de l'instance, sinon taille par défaut choisie
     static const float scales[3] = { 0.6f, 0.75f, 1.0f };
-    applySize (idx < 0 ? kDefaultScale : scales[jlimit (0, 2, idx)]);
+    applySize (scales[jlimit (0, 2, idx)]);
     startTimerHz (30);
 }
 
@@ -672,7 +674,7 @@ void PreMixEditor::paintRack (Graphics& g)
         if (statusAlpha > 0.01f)
         {
             g.setColour (cAccent.brighter (0.2f).withAlpha (statusAlpha));
-            g.drawFittedText (status, p.reduced (p.getHeight() * 0.5f, 0).toNearestInt(), Justification::centred, 1, 0.6f);
+            nhstatus::draw (g, status, p.reduced (p.getHeight() * 0.5f, 0), Justification::centred);   // chiffres à chasse fixe
         }
     }
 
@@ -894,8 +896,16 @@ PopupMenu PreMixEditor::buildContextMenu()
     m.addSubMenu ("MIDI", midi);
     m.addSeparator();
     static const char* sz[3] = { "60 %", "75 %", "100 %" };
-    const int cur = jmax (0, proc.uiSizeIdx.load());
-    for (int i = 0; i < 3; ++i) size.addItem (130 + i, sz[i], true, cur == i);
+    const int defSz = nhsize::defaultIndex ("PreMix", 3);
+    const int cur = nhsize::openIndex ("PreMix", proc.uiSizeIdx.load(), 3);
+    PopupMenu defSizes;
+    for (int i = 0; i < 3; ++i)
+    {
+        size.addItem (130 + i, String (sz[i]) + (i == defSz ? "  (default)" : ""), true, cur == i);
+        defSizes.addItem (nhsize::idDefault + i, sz[i], true, i == defSz);
+    }
+    size.addSeparator();
+    size.addSubMenu ("Default size", defSizes);     // taille des nouvelles fenêtres, commune à toutes les instances
     m.addSubMenu ("Plugin size", size);
     for (int i = 0; i < 4; ++i) gl.addItem (140 + i, "Glow " + String ((i + 1) * 25) + " %" + (i == 3 ? "  (default)" : ""), true, proc.glowIdx.load() == i);
     m.addSubMenu ("Glow intensity", gl);
@@ -921,7 +931,8 @@ void PreMixEditor::handleMainMenu (int r)
     else if (r >= 200 && r < 200 + kNumMidiIds) proc.learnParam = proc.paramIndexOf (kMidiIds[r - 200]);
     else if (r == 250) proc.learnParam = -1;
     else if (r == 251) { for (auto& x : proc.ccMap) x = -1; proc.learnParam = -1; }
-    else if (r >= 130 && r < 133) { proc.uiSizeIdx = r == 130 ? -1 : r - 130; setScaleIndex (r - 130); }
+    else if (r >= 130 && r < 133) { proc.uiSizeIdx = r - 130; setScaleIndex (r - 130); }
+    else if (r >= nhsize::idDefault && r < nhsize::idDefault + 3) { nhsize::setDefaultIndex ("PreMix", r - nhsize::idDefault); proc.uiSizeIdx = -1; setScaleIndex (r - nhsize::idDefault); }
     else if (r >= 140 && r < 144) { proc.glowIdx = r - 140; showStatus ("GLOW  " + String ((r - 139) * 25) + " %"); }
     repaint();
 }
@@ -1020,8 +1031,8 @@ void PreMixEditor::timerCallback()
 
     // fondus : ligne d'état, voyants
     const float target = (t - statusTime < 2.5) ? 1.0f : 0.0f;
-    const float na = target > statusAlpha ? jmin (1.0f, statusAlpha + 0.28f) : jmax (0.0f, statusAlpha - 0.11f);
-    if (std::abs (na - statusAlpha) > 0.001f) { statusAlpha = na; askRepaint (pill().expanded (4).toNearestInt()); }
+    const float na = target > statusAlpha ? jmin (target, statusAlpha + 0.28f) : jmax (target, statusAlpha - 0.11f);   // immobile une fois arrivé (sinon 100 / 89 % à chaque image = scintillement)
+    if (std::abs (na - statusAlpha) > 0.001f || (na > 0.0f && status != lastStatusDrawn)) { statusAlpha = na; lastStatusDrawn = status; askRepaint (pill().expanded (4).toNearestInt()); }
     const bool pw = proc.pPower->load() > 0.5f;
     const float pl = pw ? jmin (1.0f, powerLed + 0.45f) : jmax (0.0f, powerLed - 0.28f);
     if (std::abs (pl - powerLed) > 0.001f) { powerLed = pl; askRepaint (R (60, 120, 104, 100).toNearestInt()); askRepaint (vuRect().expanded (4).toNearestInt()); }
