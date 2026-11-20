@@ -45,6 +45,7 @@ cmake --build build --config Release
 
 | Version | Changements |
 |---|---|
+| 1.0.4 | Menu Plugin size : sous-menu « Default size » pour choisir la taille d'ouverture des nouvelles fenêtres (60 / 75 / 100 %, commune à toutes les instances) ; ligne d'état sans scintillement (son opacité oscillait entre 100 et 89 % à chaque image) ; chiffres à chasse fixe, le texte ne bouge plus quand une valeur change. |
 | 1.0.0 | Première version : six consoles (Tube, Transistor, Op-Amp, Neve VR Legend, SSL 4000 G, Digital), TRACK / BUS, XFMR, HPF, LOW / HIGH, MIX, AUTO GAIN, suréchantillonnage 4x, presets, MIDI Learn, anti-gel v2. |
 | 1.0.1 | Nouveau potard de la série rack (alu anodisé noir, anneau lumineux, valeur en pastille). |
 | 1.0.2 | Moteur audio revu : MIX et POWER exactement en phase (latence entière, plus de filtrage en peigne dans l'aigu en parallèle), transformateur à flux (distorsion en 1 / f² comme un vrai fer), liaison anti-continu avant le fer, anticrénelage ADAA sans suréchantillonnage (+14 à +20 dB de propreté), suréchantillonnage adapté à la fréquence du projet, tanh rapide de précision (-148 dB) : environ 30 % de processeur en moins. |
