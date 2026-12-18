@@ -1,5 +1,15 @@
 # PreMix - historique des modifications
 
+## 1.1.4 (18 déc. 2026)
+Demande : nouveau pack de design (PreMix_JUCE.zip, rendu v015), aperçu validé (« valide »).
+- Façade v015 : Panel corrigé (MIX et HIGH décalés de 50 px vers la gauche, potards, jauges et zones de clic suivent), nouvelles images des 11 boutons, VU_Base (zone rouge #E52323, libellés VU / OUTPUT) et VU_Overlay (coins corrigés) ; PreMixLayout.h et layout.json du pack ; LED_Blue_* renommées LED_On / LED_Off.
+- Boutons : état pressé du design (PressOff / PressOn) tant que le clic est maintenu, fondu 90 ms à l'appui, 170 ms au relâchement ; action au relâchement, glisser hors du bouton annule.
+- Jauges : arc d'une seule couleur #004DFE (le liseré clair est supprimé), cœur 12 px / 6 px, halo reproduit pixel par pixel d'après les planches Gauge_*_Values.
+- Aiguille : ombre parallèle (même capsule décalée du décalage de la pointe), noire à 40 %, flou 0,9 px ; pied de l'aiguille masqué sous la forme noire du logo à toutes les échelles.
+- VU : libellé « INPUT » (Orbitron Medium 18, centré sur l'encre de OUTPUT, sur une pièce du cadran sans texte) quand le VU mesure l'entrée.
+- Potards : plus de flou de mouvement (règle du 18 déc. 2026), calques toujours solidaires au même angle.
+- Dossier design/ : pack v015 (en-têtes JUCE, docs, outils, mockups SVG, référence) sans les planches d'images (non utilisées par le plugin).
+
 ## 1.1.3 (10 déc. 2026)
 Demandes : « une mise à jour d'ASSETS, ajoute que les LEDS et le Halo » (pack PreMix_JUCE_ADD), « vérifie le comportement audio du plugin et de l'aiguille », puis « parfait mais aussi remplace la couleur des jauges actives bleu des knobs par ce bleu : 004DFE ».
 - LED du pack : LED_Blue_On / LED_Blue_Off (assombrie de 2,3 IL) et LED_Halo (halo bleu diffus centré sur la LED) ; PreMixLayout.h et layout.json du pack (positions du halo) ; LED_Blue.png retiré. Halo sous la LED, dosé par Glow intensity ; la LED elle-même jamais dosée ; fondus POWER / DRIVE conservés.

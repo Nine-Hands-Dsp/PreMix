@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3600 1329.81">
+  <defs>
+    <style>
+      .cls-1 {
+        font-size: 48px;
+      }
+
+      .cls-1, .cls-2 {
+        fill: #fff;
+        font-family: Orbitron-Bold, Orbitron;
+        font-variation-settings: 'wght' 700;
+        font-weight: 700;
+      }
+
+      .cls-2 {
+        font-size: 24px;
+      }
+
+      .cls-3 {
+        letter-spacing: -.03em;
+      }
+
+      .cls-4 {
+        fill: #dd2828;
+      }
+
+      .cls-4, .cls-5 {
+        stroke-width: 0px;
+      }
+
+      .cls-6 {
+        letter-spacing: 0em;
+      }
+
+      .cls-7 {
+        letter-spacing: -.03em;
+      }
+
+      .cls-5 {
+        fill: #ff1f1f;
+      }
+    </style>
+  </defs>
+  <g id="Knobs">
+    <circle class="cls-4" cx="600" cy="461" r="190"/>
+    <circle class="cls-4" cx="3000" cy="461" r="190"/>
+    <circle class="cls-4" cx="1075" cy="365.46" r="95"/>
+    <circle class="cls-4" cx="1075" cy="666.91" r="95"/>
+    <circle class="cls-4" cx="2575" cy="365.46" r="95"/>
+    <circle class="cls-4" cx="2575" cy="666.91" r="95"/>
+  </g>
+  <g id="Texts">
+    <text class="cls-2" transform="translate(190.89 1007.32)"><tspan x="0" y="0">SAMPLE</tspan></text>
+    <text class="cls-2" transform="translate(217.46 809.82)"><tspan x="0" y="0">GAIN</tspan></text>
+    <text class="cls-2" transform="translate(1731.83 1007.32)"><tspan x="0" y="0">CONSOLE</tspan></text>
+    <text class="cls-2" transform="translate(3309.73 809.82)"><tspan x="0" y="0">MODE</tspan></text>
+    <text class="cls-2" transform="translate(3242.33 1007.32)"><tspan x="0" y="0">TRANSFORMER</tspan></text>
+    <text class="cls-2" transform="translate(197.66 432.32)"><tspan x="0" y="0">P</tspan><tspan class="cls-7" x="18.98" y="0">O</tspan><tspan x="38.21" y="0">WER</tspan></text>
+    <text class="cls-2" transform="translate(3306.3 432.01)"><tspan x="0" y="0">DRIVE</tspan></text>
+    <text class="cls-1" transform="translate(526.06 809.64) scale(.9 1)"><tspan x="0" y="0">INPUT</tspan></text>
+    <text class="cls-1" transform="translate(2884.97 809.64)"><tspan x="0" y="0">OUTPUT</tspan></text>
+    <text class="cls-2" transform="translate(1046.62 508.32)"><tspan x="0" y="0">HPF</tspan></text>
+    <text class="cls-2" transform="translate(1041.89 809.82)"><tspan x="0" y="0">L</tspan><tspan class="cls-3" x="18.7" y="0">O</tspan><tspan class="cls-6" x="37.92" y="0">W</tspan></text>
+    <text class="cls-2" transform="translate(2551.55 508.32)"><tspan x="0" y="0">MIX</tspan></text>
+    <text class="cls-2" transform="translate(2542.05 809.82)"><tspan x="0" y="0">HIGH</tspan></text>
+  </g>
+  <g id="Cadre">
+    <path class="cls-5" d="m3590,10v1060H10V10h3580m10-10H0v1080h3600V0h0Z"/>
+  </g>
+</svg>

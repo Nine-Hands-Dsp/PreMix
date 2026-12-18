@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Background" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3600 1329.81">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #58595b;
+      }
+
+      .cls-1, .cls-2 {
+        stroke-width: 0px;
+      }
+
+      .cls-2 {
+        fill: red;
+      }
+    </style>
+  </defs>
+  <rect class="cls-1" width="3600" height="1080"/>
+  <path class="cls-2" d="m3590,10v1060H10V10h3580m10-10H0v1080h3600V0h0Z"/>
+</svg>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3600 1573.51">
+  <defs>
+    <style>
+      .cls-1 {
+        stroke: #5aad2d;
+      }
+
+      .cls-1, .cls-2 {
+        fill: none;
+        stroke-miterlimit: 10;
+        stroke-width: 3px;
+      }
+
+      .cls-2 {
+        stroke: #99fff7;
+      }
+
+      .cls-3 {
+        fill: #ff1f1f;
+        stroke-width: 0px;
+      }
+    </style>
+  </defs>
+  <g id="Vu_Curve">
+    <circle class="cls-1" cx="1800" cy="1097.01" r="475"/>
+  </g>
+  <g id="Vu_Curve_copy" data-name="Vu_Curve copy">
+    <path class="cls-2" d="m1464.12,761.14c185.5-185.5,486.25-185.5,671.75,0"/>
+  </g>
+  <g id="Cadre">
+    <path class="cls-3" d="m3590,253.7v1060H10V253.7h3580m10-10H0v1080h3600V243.7h0Z"/>
+  </g>
+</svg>

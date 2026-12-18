@@ -560,6 +560,14 @@ int main()
     ed.statusTime = -10; ed.buildCaches (1.0f);
     for (auto& k : ed.knobs) for (int i = 0; i < 4; ++i) k->tick (1.0f);
     snap (ed, "PreMix_100.png", 1.0f);
+    // 1.1.4 : VU en mode entrée (libellé INPUT) et bouton VINTAGE pressé, à 2x
+    {
+        ed.setSize (1600, 480); ed.buildCaches (2.0f);
+        p.meterMode = 0; ed.pressAmt[3] = 1.0f; ed.pressAmt[9] = 1.0f;
+        snap (ed, "PreMix_input_press_2x.png", 2.0f);
+        p.meterMode = 1; ed.pressAmt[3] = 0.0f; ed.pressAmt[9] = 0.0f;
+        ed.buildCaches (1.0f);
+    }
 
     // menu clic droit : arbre complet + rendu du sous-menu Plugin size (et Default size)
     {
