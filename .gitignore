@@ -2,3 +2,4 @@ build/
 build-*/
 .vs/
 .DS_Store
+docs/*.pdf

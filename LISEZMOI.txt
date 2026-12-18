@@ -1,0 +1,51 @@
+PREMIX v1.1.3 - compilation en local (NINE HANDS | DSP)
+=======================================================
+
+Ce dossier contient tout le nécessaire : le code de PreMix et JUCE 8.0.15
+(dossier JUCE), donc aucune connexion internet n'est requise pour compiler.
+
+WINDOWS
+-------
+1. Installer une fois Visual Studio 2022 Community (gratuit) :
+   https://visualstudio.microsoft.com/fr/vs/community/
+   Dans l'installateur, cocher la charge de travail
+   « Développement Desktop en C++ » (elle contient CMake).
+2. Dézipper ce dossier dans un chemin court, sans accents si possible
+   (ex. C:\Dev\PreMix-1.1.3).
+3. Fermer REAPER.
+4. Clic droit sur compiler_windows.bat > « Exécuter en tant qu'administrateur ».
+   La première compilation prend 5 à 15 minutes, les suivantes beaucoup moins.
+5. Le plugin est copié dans C:\Program Files\Common Files\VST3\PreMix.vst3.
+   Il reste aussi dans build\PreMix_artefacts\Release\VST3\.
+
+Avec NineHands Compilateur : choisir ce dossier (celui qui contient
+CMakeLists.txt) ; JUCE est trouvé dans le sous-dossier JUCE.
+En ligne de commande, l'équivalent est :
+   cmake -S . -B build -A x64 -DFETCHCONTENT_SOURCE_DIR_JUCE=<ce dossier>/JUCE -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+   cmake --build build --config Release --parallel
+
+MACOS
+-----
+1. Terminal : xcode-select --install   puis   brew install cmake
+2. Terminal : cd vers ce dossier, puis   ./compiler_macos.sh
+3. Le plugin (binaire universel Apple Silicon + Intel) est copié dans
+   ~/Library/Audio/Plug-Ins/VST3.
+
+APRÈS UNE MODIFICATION DU CODE
+------------------------------
+Relancer simplement le script : seuls les fichiers modifiés sont recompilés.
+Pour repartir de zéro, supprimer le dossier build.
+
+CONTENU
+-------
+ConsoleDsp.h          moteur audio (6 consoles, transformateur, correcteurs)
+PluginProcessor.*     paramètres, suréchantillonnage, MIDI Learn, presets
+PluginEditor.*        interface (façade du design v2, VU, menus)
+PmKnob.h              potards à calques (flou de mouvement, arc de valeur)
+PreMixLayout.h        positions des éléments du design (3600 x 1080)
+assets/, fonts/       images du design et polices (Orbitron, Poppins)
+design/               image de référence et pack de design d'origine
+WindowMinSize.*       verrou de taille de la fenêtre du DAW
+tools/render          outil de mesures et de captures (Linux, facultatif)
+tools/manual.py       génération de la notice
+docs/                 notice PDF

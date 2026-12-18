@@ -6,7 +6,7 @@ if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
 endif()
 
-project(PreMix VERSION 1.0.4)
+project(PreMix VERSION 1.1.3)
 
 include(FetchContent)
 FetchContent_Declare(JUCE
@@ -15,8 +15,11 @@ FetchContent_Declare(JUCE
   GIT_SHALLOW ON)
 FetchContent_MakeAvailable(JUCE)
 
+# design PreMix v2 (3600 x 1080) : façade, écran, VU, boutons, LED, calques du potard, pistes de jauge
+file(GLOB PREMIX_ART CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/assets/*.png)
 juce_add_binary_data(PreMixAssets SOURCES
-  logo/NineHandsLogoWhite.svg
+  ${PREMIX_ART}
+  fonts/Orbitron-Medium.ttf fonts/Orbitron-Bold.ttf
   fonts/Poppins-Regular.ttf fonts/Poppins-Medium.ttf fonts/Poppins-Bold.ttf)
 
 juce_add_plugin(PreMix

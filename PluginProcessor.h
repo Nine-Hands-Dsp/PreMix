@@ -1,4 +1,5 @@
 #pragma once
+#include "PmVu.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include <atomic>
@@ -46,7 +47,9 @@ public:
                       *pHpf = nullptr, *pLow = nullptr, *pHigh = nullptr, *pMix = nullptr, *pOs = nullptr, *pAuto = nullptr;
 
     //------------------------------------------------------------------ mesures (thread audio -> interface)
-    std::atomic<float> outRms { 0.0f }, inRms { 0.0f };   // niveau efficace du dernier bloc (linéaire) ; entrée = après INPUT
+    // niveaux pour le VU (1.1.3) : totaux d'énergie lus par l'interface (moyenne exacte quelle que soit la taille des blocs)
+    pmvu::LevelTap inTap, outTap;                           // entrée = après INPUT
+    std::atomic<int> presetSerial { 0 };                    // +1 à chaque chargement de preset
     std::atomic<float> heat { 0.0f };                       // 0..1 : à quel point le préampli est poussé
     std::atomic<double> currentRate { 48000.0 };
     std::atomic<int> osFactorShown { 4 };   // facteur réel de suréchantillonnage (affiché sur le bouton)
@@ -97,7 +100,8 @@ private:
     int osFactor = 4;
     static std::unique_ptr<juce::dsp::Oversampling<float>> makeOversampler (int stages, int block);
     int activeLatency = 0;
-    int fadeIn = 0;
+    int fadeIn = 0, fadeOut = 0, fadeOutLen = 1;
+    bool osSwitchArmed = false;
 
     // chemin sec retardé (MIX, POWER)
     juce::AudioBuffer<float> dryDelay, dryBuf, wetBuf, altBuf;
