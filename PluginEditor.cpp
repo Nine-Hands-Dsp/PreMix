@@ -68,7 +68,12 @@ PreMixEditor::PreMixEditor (PreMixProcessor& p)
         const auto& b = PreMix::kButtons[i];
         btnOff[i] = { art (b.off), {}, { (float) b.x, (float) b.y, (float) b.w, (float) b.h } };
         btnOn[i]  = { art (b.on),  {}, btnOff[i].d };
+        btnPressOff[i] = { art (b.pressOff), {}, btnOff[i].d };
+        btnPressOn[i]  = { art (b.pressOn),  {}, btnOff[i].d };
     }
+    // libellé « INPUT » du VU (le design porte « OUTPUT ») : pièce de VU_Base sans texte + INPUT en Orbitron Medium 18,
+    // centré sur l'encre de OUTPUT ; posée sur le cadran quand le VU mesure l'entrée
+    vuLabelIn = { art ("VU_Label_Input.png"), {}, { (float) PreMix::kVuBase.x + 700.0f, (float) PreMix::kVuBase.y + 490.0f, 180.0f, 55.0f } };
     {
         // 1.1.3 : LED du pack (On, Off assombrie de 2,3 IL) et halo bleu diffus posé sur le boîtier
         const auto& l = PreMix::kLeds[0];
@@ -87,9 +92,13 @@ PreMixEditor::PreMixEditor (PreMixProcessor& p)
         a.crown = crown; a.centre = centre; a.reflect = reflect; a.marker = marker; a.track = art (track);
         a.knobDesign = knob; a.trackDesign = trackSize; a.arcR = arcR; a.arcCore = core; a.arcStripe = stripe; a.arcHalo = halo;
     };
-    setArt (bigArt,    "Gauge_Big_Track.png",    380.0f, 414.0f, 153.0f, 11.5f, 4.0f, 7.0f);
-    setArt (smallArtA, "Gauge_SmallA_Track.png", 190.0f, 218.0f, 76.5f, 6.0f, 2.2f, 4.0f);
-    setArt (smallArtB, "Gauge_SmallB_Track.png", 190.0f, 218.0f, 76.5f, 6.0f, 2.2f, 4.0f);
+    // 1.1.4 (design v015) : arc d'une seule couleur, 12 / 6 px, halo mesuré sur Gauge_*_Values.png
+    setArt (bigArt,    "Gauge_Big_Track.png",    380.0f, 414.0f, 153.0f, 12.0f, 0.0f, 8.0f);
+    setArt (smallArtA, "Gauge_SmallA_Track.png", 190.0f, 218.0f, 76.4f, 6.0f, 0.0f, 5.0f);
+    setArt (smallArtB, "Gauge_SmallB_Track.png", 190.0f, 218.0f, 76.4f, 6.0f, 0.0f, 5.0f);
+    bigArt.haloProfile    = { 25 / 255.0f, 18 / 255.0f, 13 / 255.0f, 8 / 255.0f, 5 / 255.0f, 3 / 255.0f, 2 / 255.0f, 1 / 255.0f };
+    smallArtA.haloProfile = { 17 / 255.0f, 9 / 255.0f, 4 / 255.0f, 2 / 255.0f, 1 / 255.0f };
+    smallArtB.haloProfile = smallArtA.haloProfile;
     for (int i = 0; i < 6; ++i)
     {
         const auto& k = PreMix::kKnobs[i];
@@ -187,8 +196,8 @@ void PreMixEditor::buildCaches (float ps)
     staticImg = pmk::hqResize (staticSrc, pw, ph).convertedToFormat (Image::RGB);
     const float px = sc() * ps;
     auto fit = [px] (Sprite& sp) { sp.cached = pmk::hqResize (sp.src, jmax (1, roundToInt (sp.d.getWidth() * px)), jmax (1, roundToInt (sp.d.getHeight() * px))); };
-    for (int i = 0; i < 11; ++i) { fit (btnOff[i]); fit (btnOn[i]); }
-    fit (ledOn); fit (ledOff); fit (ledHalo); fit (vuOverlay);
+    for (int i = 0; i < 11; ++i) { fit (btnOff[i]); fit (btnOn[i]); fit (btnPressOff[i]); fit (btnPressOn[i]); }
+    fit (ledOn); fit (ledOff); fit (ledHalo); fit (vuOverlay); fit (vuLabelIn);
     staticW = w; staticH = h; staticScale = ps;
 }
 
@@ -198,20 +207,28 @@ void PreMixEditor::paintVuNeedle (Graphics& g)
     // aiguille et ombre en vectoriel (repère de conception), rognées à la zone d'affichage du cadran
     Graphics::ScopedSaveState ss (g);
     g.addTransform (AffineTransform::scale (sc()));
-    g.reduceClipRegion (Rectangle<int> (PreMix::kVuBase.x + PreMix::kVuClipX, PreMix::kVuBase.y + PreMix::kVuClipY, PreMix::kVuClipW, PreMix::kVuClipH));
+    g.reduceClipRegion (Rectangle<int> (PreMix::kVuBase.x + PreMix::kVuClipX, PreMix::kVuBase.y + PreMix::kVuClipY, PreMix::kVuClipW, PreMix::kVuClipH - 2));   // -2 : le pied de l'aiguille reste caché sous la forme noire à toutes les échelles
     const float a = degreesToRadians (vuAngle (vuDb));
     const Point<float> pivot ((float) PreMix::kVuBase.x + PreMix::kVuPivotX, (float) PreMix::kVuBase.y + PreMix::kVuPivotY);
     const Point<float> dir (std::sin (a), -std::cos (a)), nrm (std::cos (a), std::sin (a));
     const float w = PreMix::kNeedleWidth;
     const auto tip = pivot + dir * (PreMix::kNeedleTipRadius - w * 0.5f);
-    // ombre : lumière en haut à gauche (45°), même largeur, écart d'une largeur d'aiguille à la pointe
+    // ombre (design v015) : MÊME capsule que l'aiguille, parallèle, décalée partout du décalage de la pointe
+    // (lumière en haut à gauche à 45°, vide = 1 largeur d'aiguille), noire à 40 %, flou 0,9 px
     const Point<float> ld (0.70710678f, 0.70710678f);
     const float perp = jmax (0.5f, ld.x * nrm.x + ld.y * nrm.y);
-    const auto shadowTip = tip + ld * (2.0f * w / perp);
+    const auto off = ld * (2.0f * w / perp);
+    Path shadow; shadow.startNewSubPath (pivot + off); shadow.lineTo (tip + off);
+    const float blur = 0.9f;
+    // trois passes empilées : bord extérieur 10 %, bord intérieur 24 %, cœur 40 % (= alpha du design)
+    static const float passAlpha[3] = { 0.10f, 0.1556f, 0.2105f };
+    for (int k = 0; k < 3; ++k)
+    {
+        const float wk = w + blur * (float) (2 - k);
+        g.setColour (Colours::black.withAlpha (passAlpha[k]));
+        g.strokePath (shadow, PathStrokeType (wk, PathStrokeType::curved, PathStrokeType::rounded));
+    }
     const PathStrokeType stroke (w, PathStrokeType::curved, PathStrokeType::rounded);
-    Path shadow; shadow.startNewSubPath (pivot); shadow.lineTo (shadowTip);
-    g.setColour (Colours::black.withAlpha (0.85f * (0.35f + 0.65f * powerLed)));
-    g.strokePath (shadow, stroke);
     Path needle; needle.startNewSubPath (pivot); needle.lineTo (tip);
     g.setColour (Colour::fromFloatRGBA (0.98f, 0.98f, 1.0f, 1.0f));
     g.strokePath (needle, stroke);
@@ -274,9 +291,15 @@ void PreMixEditor::paint (Graphics& g)
         }
         else g.drawImage (cached && sp.cached.isValid() ? sp.cached : sp.src, r);
     };
-    // boutons
+    // libellé du VU : INPUT quand le VU mesure l'entrée
+    if (proc.meterMode.load() == 0) put (vuLabelIn, D (vuLabelIn.d.getX(), vuLabelIn.d.getY(), vuLabelIn.d.getWidth(), vuLabelIn.d.getHeight()), 1.0f);
+    // boutons (état pressé en fondu par-dessus, tant que le clic est maintenu)
     for (int i = 0; i < 11; ++i)
-        put (buttonOn (i) ? btnOn[i] : btnOff[i], buttonArea (i), 1.0f);
+    {
+        const bool on = buttonOn (i);
+        put (on ? btnOn[i] : btnOff[i], buttonArea (i), 1.0f);
+        if (pressAmt[i] > 0.003f) put (on ? btnPressOn[i] : btnPressOff[i], buttonArea (i), jmin (1.0f, pressAmt[i]));
+    }
     // LED : POWER et DRIVE (éteinte dessous, allumée en fondu par-dessus)
     const float lv[2] = { powerLed, heatLed };
     for (int i = 0; i < 2; ++i)
@@ -352,6 +375,23 @@ void PreMixEditor::mouseMove (const MouseEvent& e)
                         ? MouseCursor::PointingHandCursor : MouseCursor::NormalCursor);
 }
 
+void PreMixEditor::mouseDrag (const MouseEvent& e)
+{
+    if (pressedBtn < 0) return;
+    const bool in = buttonAt (e.position) == pressedBtn;            // glisser hors du bouton : il remonte, rien n'est déclenché
+    if (in != pressInside) { pressInside = in; askRepaint (buttonArea (pressedBtn).toNearestInt().expanded (2)); }
+}
+
+void PreMixEditor::mouseUp (const MouseEvent& e)
+{
+    if (pressedBtn < 0) return;
+    const int b = pressedBtn;
+    pressedBtn = -1;
+    if (pressInside && buttonAt (e.position) == b) clickButton (b);
+    pressInside = false;
+    askRepaint (buttonArea (b).toNearestInt().expanded (2));
+}
+
 void PreMixEditor::toggleParam (const char* id)
 {
     if (auto* p = proc.apvts.getParameter (id))
@@ -407,12 +447,13 @@ void PreMixEditor::mouseDown (const MouseEvent& e)
         }
         return;
     }
-    if (b >= 0) { clickButton (b); return; }
+    if (b >= 0) { pressedBtn = b; pressInside = true; askRepaint (buttonArea (b).toNearestInt().expanded (2)); return; }   // action au relâchement
     if (ledArea (0).expanded (10 * sc()).contains (p)) { toggleParam ("power"); return; }
     if (vuArea().contains (p))
     {
         proc.meterMode = proc.meterMode.load() == 0 ? 1 : 0;
         showStatus (proc.meterMode.load() == 0 ? "VU  INPUT" : "VU  OUTPUT");
+        askRepaint (vuArea().toNearestInt());
         askRepaint (screen().expanded (4).toNearestInt());
         return;
     }
@@ -620,6 +661,20 @@ void PreMixEditor::timerCallback()
     if (pendingSince > 0.0 && t - pendingSince > 1.5 && isShowing())                 // chien de garde
     {
         lastPeer = nullptr; useSoftwareRenderer(); repaint(); pendingSince = 0.0;
+    }
+
+    // boutons pressés : fondu 90 ms à l'appui, 170 ms au relâchement (borné sur la cible, aucun redessin au repos)
+    {
+        const double dt = lastPressTime > 0.0 ? jlimit (0.0, 0.1, t - lastPressTime) : 1.0 / 30.0;
+        lastPressTime = t;
+        for (int i = 0; i < 11; ++i)
+        {
+            const float target = (i == pressedBtn && pressInside) ? 1.0f : 0.0f;
+            float v = pressAmt[i];
+            if (v < target) v = jmin (target, v + (float) (dt / 0.09));
+            else if (v > target) v = jmax (target, v - (float) (dt / 0.17));
+            if (v != pressAmt[i]) { pressAmt[i] = v; askRepaint (buttonArea (i).toNearestInt().expanded (2)); }
+        }
     }
 
     // taille par défaut commune : les fenêtres qui la suivent (-1) s'y alignent (lecture toutes les 2 s, jamais dans paint)

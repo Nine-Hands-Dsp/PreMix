@@ -27,6 +27,8 @@ public:
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
     void parentHierarchyChanged() override;
     void visibilityChanged() override;
 
@@ -78,7 +80,9 @@ private:
     struct Sprite { juce::Image src, cached; juce::Rectangle<float> d; };
     juce::Image panelSrc, screenSrc, vuBaseSrc, staticSrc;   // staticSrc = Panel + écran + base du VU, composés en 3600 x 1080
     juce::Image staticImg;
-    Sprite btnOff[11], btnOn[11], ledOn, ledOff, ledHalo, vuOverlay;
+    Sprite btnOff[11], btnOn[11], btnPressOff[11], btnPressOn[11], ledOn, ledOff, ledHalo, vuOverlay, vuLabelIn;
+    // 1.1.4 : état pressé des boutons (design v015) : sprite « pressé » tant que le clic est maintenu, fondu 90 ms / 170 ms
+    int pressedBtn = -1; bool pressInside = false; float pressAmt[11] {}; double lastPressTime = 0.0;
     pmk::KnobArt bigArt, smallArtA, smallArtB;
     std::unique_ptr<pmk::Knob> knobs[6];          // ordre du design : INPUT, OUTPUT, HPF, LOW, MIX, HIGH
     juce::Typeface::Ptr orbMed, orbBold;

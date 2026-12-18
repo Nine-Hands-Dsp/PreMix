@@ -13,7 +13,7 @@
 //  (même profil que les planches du design : cœur, liseré clair, halo, bouts ronds).
 //  L'ombre portée du potard est dans Panel.png (fixe, lumière unique).
 //
-//  Flou de mouvement : couronne, centre et indicateur sont flous ensemble pendant la rotation
+//  Sans flou de mouvement (1.1.4) : couronne, centre et indicateur tournent ensemble, nets, au même angle
 //  (longueur = angle parcouru pendant l'image, positions espacées de 3° au plus, retombée x0,6).
 //  Anti-gel v2 : calques mis à l'échelle une seule fois (réduction de qualité, par moitiés) à la
 //  résolution physique de l'écran, dans le timer ; paint() ne fait que poser l'image prête.
@@ -101,7 +101,8 @@ namespace pmk
         float knobDesign = 380.0f;                         // diamètre du potard en repère de conception
         float trackDesign = 414.0f;                        // côté de l'image de piste
         Point<float> trackOffset;                          // centre de la piste - centre du potard (repère de conception)
-        float arcR = 153.0f, arcCore = 11.5f, arcStripe = 4.0f, arcHalo = 7.0f;  // profil de l'arc (repère de conception)
+        float arcR = 153.0f, arcCore = 12.0f, arcStripe = 0.0f, arcHalo = 8.0f;  // profil de l'arc (repère de conception)
+        std::vector<float> haloProfile;                    // alpha du halo par px de conception, depuis le bord du cœur
     };
 
     class Knob : public Component
@@ -145,9 +146,9 @@ namespace pmk
             const float a = angleOf (norm);
             const float v = a - lastAngle;
             lastAngle = a;
-            if (std::abs (v) > 1.0e-5f) blurDir = v > 0.0f ? 1.0f : -1.0f;
-            blurSpan = jmax (jmin (std::abs (v), degreesToRadians (40.0f)), blurSpan * 0.6f);
-            if (blurSpan < 0.002f) blurSpan = 0.0f;
+            // 1.1.4 : plus aucun flou de mouvement (règle du 18 déc. 2026) : les calques tournent nets, tous au même angle
+            juce::ignoreUnused (v);
+            blurSpan = 0.0f;
             const bool changed = dirty || std::abs (a - drawnAngle) > 1.0e-4f || blurSpan != drawnSpan;
             if (changed && stack.isValid())
             {
@@ -272,26 +273,27 @@ namespace pmk
             drawArc (g, kc, px);
         }
 
-        // arc de valeur : profil mesuré sur les planches du design (halo, cœur #004DFE, liseré #2163FE)
+        // arc de valeur (1.1.4, design v015) : une seule couleur #004DFE, cœur plein de 12 px (grands) / 6 px (petits),
+        // halo mesuré pixel par pixel sur les planches Gauge_*_Values du design (alpha par px depuis le bord du cœur)
         void drawArc (Graphics& g, Point<float> c, float px)
         {
             if (norm < 0.0015f) return;
             const float a0 = degreesToRadians (-135.0f), a1 = angleOf (norm);
             const float r = art->arcR * px;
             Path arc; arc.addCentredArc (c.x, c.y, r, r, 0.0f, a0, a1, true);
-            const Colour blue (0xff004dfe), light (0xff2163fe);   // 1.1.3 : bleu #004DFE demandé, liseré éclairci
-            const float halo = art->arcHalo * px, core = art->arcCore * px;
-            const int steps = jmax (3, roundToInt (art->arcHalo));
-            for (int i = steps; i >= 1; --i)                                  // halo doux (≈ 25/255 au bord du cœur)
-            {
-                const float t = (float) i / (float) steps;
-                g.setColour (blue.withAlpha (0.10f * (1.0f - t) * (1.0f - t) + 0.004f));
-                g.strokePath (arc, PathStrokeType (core + 2.0f * halo * t, PathStrokeType::curved, PathStrokeType::rounded));
+            const Colour blue (0xff004dfe);
+            const float core = art->arcCore * px;
+            const auto& h = art->haloProfile;
+            for (int k = (int) h.size() - 1; k >= 0; --k)                     // bandes empilées de l'extérieur vers le cœur :
+            {                                                                 // l'alpha composé de chaque bande = celui du design
+                const float ak = h[(size_t) k], an = k + 1 < (int) h.size() ? h[(size_t) k + 1] : 0.0f;
+                const float sk = 1.0f - (1.0f - ak) / (1.0f - an);
+                if (sk <= 0.0f) continue;
+                g.setColour (blue.withAlpha (sk));
+                g.strokePath (arc, PathStrokeType (core + 2.0f * (float) (k + 1) * px, PathStrokeType::curved, PathStrokeType::rounded));
             }
             g.setColour (blue);
             g.strokePath (arc, PathStrokeType (core, PathStrokeType::curved, PathStrokeType::rounded));
-            g.setColour (light);
-            g.strokePath (arc, PathStrokeType (art->arcStripe * px, PathStrokeType::curved, PathStrokeType::rounded));
         }
 
         const KnobArt* art;

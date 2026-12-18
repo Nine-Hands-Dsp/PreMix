@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1756.48 705.74">
+  <defs>
+    <style>
+      .cls-1 {
+        font-family: Orbitron-Medium, Orbitron;
+        font-size: 30px;
+        font-variation-settings: 'wght' 500;
+        font-weight: 500;
+      }
+
+      .cls-1, .cls-2 {
+        fill: #fff;
+      }
+
+      .cls-3 {
+        fill: red;
+      }
+
+      .cls-3, .cls-2 {
+        stroke-width: 0px;
+      }
+    </style>
+  </defs>
+  <rect class="cls-2" x="86.48" y="583.96" width="1306" height="7"/>
+  <path class="cls-2" d="m89.98,548.96h0c1.93,0,3.5,1.57,3.5,3.5v37.5h-7v-37.5c0-1.93,1.57-3.5,3.5-3.5Z"/>
+  <path class="cls-2" d="m287.48,558.96h0c1.38,0,2.5,1.12,2.5,2.5v28.5h-5v-28.5c0-1.38,1.12-2.5,2.5-2.5Z"/>
+  <path class="cls-2" d="m487.48,548.96h0c1.93,0,3.5,1.57,3.5,3.5v37.5h-7v-37.5c0-1.93,1.57-3.5,3.5-3.5Z"/>
+  <path class="cls-2" d="m554.14,558.96h0c1.38,0,2.5,1.12,2.5,2.5v28.5h-5v-28.5c0-1.38,1.12-2.5,2.5-2.5Z"/>
+  <path class="cls-2" d="m620.81,558.96h0c1.38,0,2.5,1.12,2.5,2.5v28.5h-5v-28.5c0-1.38,1.12-2.5,2.5-2.5Z"/>
+  <path class="cls-2" d="m687.48,548.96h0c1.93,0,3.5,1.57,3.5,3.5v37.5h-7v-37.5c0-1.93,1.57-3.5,3.5-3.5Z"/>
+  <path class="cls-2" d="m787.48,558.96h0c1.38,0,2.5,1.12,2.5,2.5v28.5h-5v-28.5c0-1.38,1.12-2.5,2.5-2.5Z"/>
+  <path class="cls-2" d="m887.48,548.96h0c1.93,0,3.5,1.57,3.5,3.5v37.5h-7v-37.5c0-1.93,1.57-3.5,3.5-3.5Z"/>
+  <path class="cls-2" d="m987.48,558.96h0c.83,0,1.5.67,1.5,1.5v29.5h-3v-29.5c0-.83.67-1.5,1.5-1.5Z"/>
+  <path class="cls-2" d="m1087.48,548.96h0c1.93,0,3.5,1.57,3.5,3.5v37.5h-7v-37.5c0-1.93,1.57-3.5,3.5-3.5Z"/>
+  <path class="cls-2" d="m1187.48,548.96h0c1.93,0,3.5,1.57,3.5,3.5v37.5h-7v-37.5c0-1.93,1.57-3.5,3.5-3.5Z"/>
+  <path class="cls-2" d="m1287.48,548.96h0c1.93,0,3.5,1.57,3.5,3.5v37.5h-7v-37.5c0-1.93,1.57-3.5,3.5-3.5Z"/>
+  <path class="cls-2" d="m1387.48,548.96h0c1.93,0,3.5,1.57,3.5,3.5v37.5h-7v-37.5c0-1.93,1.57-3.5,3.5-3.5Z"/>
+  <path class="cls-3" d="m1487.48,548.96h0c1.93,0,3.5,1.57,3.5,3.5v37.5h-7v-37.5c0-1.93,1.57-3.5,3.5-3.5Z"/>
+  <path class="cls-3" d="m1587.48,548.96h0c1.93,0,3.5,1.57,3.5,3.5v37.5h-7v-37.5c0-1.93,1.57-3.5,3.5-3.5Z"/>
+  <path class="cls-3" d="m1679.98,548.96h0c1.93,0,3.5,1.57,3.5,3.5v37.5h-7v-37.5c0-1.93,1.57-3.5,3.5-3.5Z"/>
+  <text class="cls-1" transform="translate(65.02 511.63)"><tspan x="0" y="0">20</tspan></text>
+  <text class="cls-1" transform="translate(469.1 511.63)"><tspan x="0" y="0">10</tspan></text>
+  <text class="cls-1" transform="translate(677.58 511.63)"><tspan x="0" y="0">7</tspan></text>
+  <text class="cls-1" transform="translate(875.03 511.63)"><tspan x="0" y="0">5</tspan></text>
+  <text class="cls-1" transform="translate(1075.09 511.63)"><tspan x="0" y="0">3</tspan></text>
+  <text class="cls-1" transform="translate(1281.61 511.63)"><tspan x="0" y="0">1</tspan></text>
+  <text class="cls-1" transform="translate(1175.03 511.63)"><tspan x="0" y="0">2</tspan></text>
+  <text class="cls-1" transform="translate(1374.97 511.63)"><tspan x="0" y="0">0</tspan></text>
+  <text class="cls-1" transform="translate(1475 511.63)"><tspan x="0" y="0">+1</tspan></text>
+  <text class="cls-1" transform="translate(1568.41 511.63)"><tspan x="0" y="0">+2</tspan></text>
+  <text class="cls-1" transform="translate(1660.97 511.63)"><tspan x="0" y="0">+3</tspan></text>
+  <rect class="cls-3" x="1390.98" y="579.96" width="292.5" height="15"/>
+</svg>

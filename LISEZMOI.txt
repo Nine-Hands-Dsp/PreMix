@@ -1,4 +1,4 @@
-PREMIX v1.1.3 - compilation en local (NINE HANDS | DSP)
+PREMIX v1.1.4 - compilation en local (NINE HANDS | DSP)
 =======================================================
 
 Ce dossier contient tout le nécessaire : le code de PreMix et JUCE 8.0.15
@@ -11,7 +11,7 @@ WINDOWS
    Dans l'installateur, cocher la charge de travail
    « Développement Desktop en C++ » (elle contient CMake).
 2. Dézipper ce dossier dans un chemin court, sans accents si possible
-   (ex. C:\Dev\PreMix-1.1.3).
+   (ex. C:\Dev\PreMix-1.1.4).
 3. Fermer REAPER.
 4. Clic droit sur compiler_windows.bat > « Exécuter en tant qu'administrateur ».
    La première compilation prend 5 à 15 minutes, les suivantes beaucoup moins.

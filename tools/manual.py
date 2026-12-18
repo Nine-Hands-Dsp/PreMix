@@ -43,7 +43,7 @@ def annotate(im, marks, name):
     p = os.path.join(TMP, name); a.save(p); return p
 
 ann1 = annotate(src, [(1, 584, 60), (2, 145, 130), (3, 160, 321), (4, 160, 409), (5, 347, 311), (6, 547, 133), (7, 547, 267),
-                      (8, 622, 147), (9, 578, 409), (10, 1076, 267), (11, 1076, 133), (12, 1253, 311), (13, 1530, 130), (14, 1404, 321), (15, 1431, 409)], "annotated.png")
+                      (8, 622, 147), (9, 578, 409), (10, 1054, 267), (11, 1054, 133), (12, 1253, 311), (13, 1530, 130), (14, 1404, 321), (15, 1431, 409)], "annotated.png")
 
 def crop_u(im, box): return im.crop(tuple(int(v * k) for v in box))
 bars = os.path.join(TMP, "bars.png")

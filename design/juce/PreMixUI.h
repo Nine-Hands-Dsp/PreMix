@@ -4,7 +4,12 @@
 //  Les images sont lues dans BinaryData (ajouter le dossier Assets/ au projet Projucer / CMake juce_add_binary_data).
 // =====================================================================================
 #pragma once
-#include <JuceHeader.h>
+#if __has_include(<JuceHeader.h>)
+ #include <JuceHeader.h>          // Projucer
+#else
+ #include <juce_gui_basics/juce_gui_basics.h>   // CMake (juce_add_binary_data -> BinaryData.h)
+#endif
+#include <BinaryData.h>
 #include "PreMixLayout.h"
 
 namespace PreMix
@@ -69,15 +74,16 @@ private:
 };
 
 // -------------------------------------------------------------------------------------
-//  Bouton à deux états (sprites Off / On). Les groupes radio sont définis dans kButtons[].radioGroup
+//  Bouton à deux états (sprites Off / On) + état pressé. Les groupes radio sont définis dans kButtons[].radioGroup
 // -------------------------------------------------------------------------------------
 class SpriteToggle : public juce::Button
 {
 public:
     explicit SpriteToggle (const ButtonSpec& s)
-        : juce::Button (s.label), spec (s), off (loadImage (s.off)), on (loadImage (s.on))
+        : juce::Button (s.label), spec (s), off (loadImage (s.off)), on (loadImage (s.on)),
+          pressOff (loadImage (s.pressOff)), pressOn (loadImage (s.pressOn))
     {
-        setClickingTogglesState (true);
+        setClickingTogglesState (true);                      // bascule au RELÂCHEMENT (comportement par défaut de juce::Button)
         if (s.radioGroup != 0) setRadioGroupId (s.radioGroup);
         setBounds (s.x, s.y, s.w, s.h);
         setToggleState (s.defaultOn, juce::dontSendNotification);
@@ -86,9 +92,15 @@ public:
     {
         return juce::Rectangle<float> (spec.faceX - 3.0f - spec.x, spec.faceY - 3.0f - spec.y, 139.0f, 66.0f).contains ((float) x, (float) y);
     }
-    void paintButton (juce::Graphics& g, bool, bool) override { g.drawImageAt (getToggleState() ? on : off, 0, 0); }
+    // Pendant l'appui (avant relâchement) : sprite « pressé » correspondant à l'état actuel du bouton.
+    // Animation suggérée (facultative) : fondu de 90 ms à l'appui, de 170 ms au relâchement.
+    void paintButton (juce::Graphics& g, bool /*highlighted*/, bool down) override
+    {
+        const bool isOn = getToggleState();
+        g.drawImageAt (down ? (isOn ? pressOn : pressOff) : (isOn ? on : off), 0, 0);
+    }
 private:
-    ButtonSpec spec; juce::Image off, on;
+    ButtonSpec spec; juce::Image off, on, pressOff, pressOn;
 };
 
 // -------------------------------------------------------------------------------------
@@ -161,18 +173,18 @@ private:
         const juce::Point<float> dir { std::sin (a), -std::cos (a) }, nrm { std::cos (a), std::sin (a) };
         const auto tip = pivot + dir * (kNeedleTipRadius - kNeedleWidth * 0.5f);
 
-        // ombre : lumière en haut à gauche, même largeur, vide = 1 largeur d'aiguille à la pointe, part du pivot
+        // ombre : lumière en haut à gauche. MÊME capsule que l'aiguille, PARALLÈLE, décalée partout du décalage maximal (celui de la pointe)
         const juce::Point<float> ld { 0.70710678f, 0.70710678f };
         const float perp = juce::jmax (0.5f, ld.x * nrm.x + ld.y * nrm.y);   // borné : le design n'a été défini qu'à la position 0 VU
-        const auto shadowTip = tip + ld * (2.0f * kNeedleWidth / perp);
+        const auto off   = ld * (2.0f * kNeedleWidth / perp);                 // vide = 1 largeur d'aiguille
         const juce::PathStrokeType stroke (kNeedleWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
 
-        juce::Path shadow; shadow.startNewSubPath (pivot); shadow.lineTo (shadowTip);
-        g.setColour (juce::Colours::black.withAlpha (0.85f));
+        juce::Path shadow; shadow.startNewSubPath (pivot + off); shadow.lineTo (tip + off);
+        g.setColour (juce::Colours::black.withAlpha (0.40f));
         g.strokePath (shadow, stroke);
 
         juce::Path needle; needle.startNewSubPath (pivot); needle.lineTo (tip);
-        g.setColour (juce::Colour::fromFloatRGBA (0.98f, 0.98f, 1.0f, 1.0f));
+        g.setColour (juce::Colour::fromFloatRGBA (0.98f, 0.98f, 1.0f, 1.0f));      // aiguille blanche (comme la graduation du VU PreMix)
         g.strokePath (needle, stroke);
     }
 

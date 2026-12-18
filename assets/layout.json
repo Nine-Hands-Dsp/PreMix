@@ -156,11 +156,11 @@
   },
   {
    "name": "MIX",
-   "cx": 2575,
+   "cx": 2525,
    "cy": 365.46,
    "radius": 95,
    "sprite": "Knob_Small_190_Frames.png",
-   "sprite_x": 2480,
+   "sprite_x": 2430,
    "sprite_y": 270,
    "sprite_size": 190,
    "frames": {
@@ -177,7 +177,7 @@
     "track": "Gauge_SmallA_Track.png",
     "values": "Gauge_SmallA_Values.png",
     "frame_size": 218,
-    "x": 2466,
+    "x": 2416,
     "y": 256,
     "frames": 101,
     "columns": 11,
@@ -191,11 +191,11 @@
   },
   {
    "name": "HIGH",
-   "cx": 2575,
+   "cx": 2525,
    "cy": 666.91,
    "radius": 95,
    "sprite": "Knob_Small_190_Frames.png",
-   "sprite_x": 2480,
+   "sprite_x": 2430,
    "sprite_y": 572,
    "sprite_size": 190,
    "frames": {
@@ -212,7 +212,7 @@
     "track": "Gauge_SmallB_Track.png",
     "values": "Gauge_SmallB_Values.png",
     "frame_size": 218,
-    "x": 2466,
+    "x": 2416,
     "y": 557,
     "frames": 101,
     "columns": 11,
@@ -241,7 +241,9 @@
    },
    "default": "On",
    "off": "Btn_TUBE_Off.png",
-   "on": "Btn_TUBE_On.png"
+   "on": "Btn_TUBE_On.png",
+   "pressOff": "Btn_TUBE_PressOff.png",
+   "pressOn": "Btn_TUBE_PressOn.png"
   },
   {
    "label": "TRANS",
@@ -258,7 +260,9 @@
    },
    "default": "Off",
    "off": "Btn_TRANS_Off.png",
-   "on": "Btn_TRANS_On.png"
+   "on": "Btn_TRANS_On.png",
+   "pressOff": "Btn_TRANS_PressOff.png",
+   "pressOn": "Btn_TRANS_PressOn.png"
   },
   {
    "label": "OP-AMP",
@@ -275,7 +279,9 @@
    },
    "default": "Off",
    "off": "Btn_OP_AMP_Off.png",
-   "on": "Btn_OP_AMP_On.png"
+   "on": "Btn_OP_AMP_On.png",
+   "pressOff": "Btn_OP_AMP_PressOff.png",
+   "pressOn": "Btn_OP_AMP_PressOn.png"
   },
   {
    "label": "NEVE VR",
@@ -292,7 +298,9 @@
    },
    "default": "Off",
    "off": "Btn_NEVE_VR_Off.png",
-   "on": "Btn_NEVE_VR_On.png"
+   "on": "Btn_NEVE_VR_On.png",
+   "pressOff": "Btn_NEVE_VR_PressOff.png",
+   "pressOn": "Btn_NEVE_VR_PressOn.png"
   },
   {
    "label": "TRACK",
@@ -309,7 +317,9 @@
    },
    "default": "On",
    "off": "Btn_TRACK_Off.png",
-   "on": "Btn_TRACK_On.png"
+   "on": "Btn_TRACK_On.png",
+   "pressOff": "Btn_TRACK_PressOff.png",
+   "pressOn": "Btn_TRACK_PressOn.png"
   },
   {
    "label": "BUS",
@@ -326,7 +336,9 @@
    },
    "default": "Off",
    "off": "Btn_BUS_Off.png",
-   "on": "Btn_BUS_On.png"
+   "on": "Btn_BUS_On.png",
+   "pressOff": "Btn_BUS_PressOff.png",
+   "pressOn": "Btn_BUS_PressOn.png"
   },
   {
    "label": "SSL G",
@@ -343,7 +355,9 @@
    },
    "default": "Off",
    "off": "Btn_SSL_G_Off.png",
-   "on": "Btn_SSL_G_On.png"
+   "on": "Btn_SSL_G_On.png",
+   "pressOff": "Btn_SSL_G_PressOff.png",
+   "pressOn": "Btn_SSL_G_PressOn.png"
   },
   {
    "label": "DIGITAL",
@@ -360,7 +374,9 @@
    },
    "default": "Off",
    "off": "Btn_DIGITAL_Off.png",
-   "on": "Btn_DIGITAL_On.png"
+   "on": "Btn_DIGITAL_On.png",
+   "pressOff": "Btn_DIGITAL_PressOff.png",
+   "pressOn": "Btn_DIGITAL_PressOn.png"
   },
   {
    "label": "MULTI",
@@ -377,7 +393,9 @@
    },
    "default": "Off",
    "off": "Btn_MULTI_Off.png",
-   "on": "Btn_MULTI_On.png"
+   "on": "Btn_MULTI_On.png",
+   "pressOff": "Btn_MULTI_PressOff.png",
+   "pressOn": "Btn_MULTI_PressOn.png"
   },
   {
    "label": "4X",
@@ -394,7 +412,9 @@
    },
    "default": "On",
    "off": "Btn_4X_Off.png",
-   "on": "Btn_4X_On.png"
+   "on": "Btn_4X_On.png",
+   "pressOff": "Btn_4X_PressOff.png",
+   "pressOn": "Btn_4X_PressOn.png"
   },
   {
    "label": "AUTO",
@@ -411,7 +431,9 @@
    },
    "default": "On",
    "off": "Btn_AUTO_Off.png",
-   "on": "Btn_AUTO_On.png"
+   "on": "Btn_AUTO_On.png",
+   "pressOff": "Btn_AUTO_PressOff.png",
+   "pressOn": "Btn_AUTO_PressOn.png"
   }
  ],
  "preset_screen": {
@@ -428,8 +450,8 @@
    "y": 262,
    "w": 60,
    "h": 60,
-   "on": "LED_Blue_On.png",
-   "off": "LED_Blue_Off.png",
+   "on": "LED_On.png",
+   "off": "LED_Off.png",
    "default": "On",
    "halo": {
     "file": "LED_Halo.png",
@@ -445,8 +467,8 @@
    "y": 262,
    "w": 60,
    "h": 60,
-   "on": "LED_Blue_On.png",
-   "off": "LED_Blue_Off.png",
+   "on": "LED_On.png",
+   "off": "LED_Off.png",
    "default": "Off",
    "halo": {
     "file": "LED_Halo.png",
@@ -508,14 +530,14 @@
     0,
     0
    ],
-   "alpha": 0.85,
+   "alpha": 0.4,
    "light_dir": [
     0.70710678,
     0.70710678
    ],
    "gap_factor_in_needle_widths": 1.0,
    "blur_px": 0.9,
-   "note": "ombre = capsule de même largeur partant du pivot jusqu a pointe+offset, offset=ldir*(2*w/dot(ldir,normale_aiguille))"
+   "note": "ombre = MÊME capsule que l aiguille, parallèle, décalée partout de offset=ldir*(2*w/dot(ldir,normale_aiguille))"
   },
   "tick_angles_deg": {
    "20": -44.8028,
@@ -558,11 +580,15 @@
  ],
  "light": "haut-gauche, 45°",
  "colors": {
-  "gauge_blue": "#1679db",
+  "gauge": "#004dfe",
+  "gauge_track": "#1c1c1c",
   "btn_plastic": "#18181e",
   "btn_text_off": "#9b9da0",
   "btn_text_on": "#ffffff",
-  "gauge_track": "#1c1c1c"
+  "vu_ink": "#ffffff",
+  "vu_red": "#e52323",
+  "needle": "#fafaff",
+  "led_halo": "#1a6bff"
  },
  "fonts": {
   "labels": "Orbitron-Bold",
