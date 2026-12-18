@@ -6,7 +6,9 @@ add_subdirectory(${JUCE_DIR} JUCE)
 set(W ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 file(STRINGS ${W}/CMakeLists.txt CM_PRJ REGEX "^project\\(PreMix VERSION")
 string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" CM_VER "${CM_PRJ}")
-juce_add_binary_data(PreMixAssets SOURCES ${W}/logo/NineHandsLogoWhite.svg
+file(GLOB PREMIX_ART ${W}/assets/*.png)
+juce_add_binary_data(PreMixAssets SOURCES ${PREMIX_ART}
+  ${W}/fonts/Orbitron-Medium.ttf ${W}/fonts/Orbitron-Bold.ttf
   ${W}/fonts/Poppins-Regular.ttf ${W}/fonts/Poppins-Medium.ttf ${W}/fonts/Poppins-Bold.ttf)
 juce_add_console_app(PreMixRender PRODUCT_NAME "PreMixRender")
 target_sources(PreMixRender PRIVATE main.cpp ${W}/PluginProcessor.cpp ${W}/PluginEditor.cpp ${W}/WindowMinSize.cpp)

@@ -335,6 +335,176 @@ int main()
         std::cout << "== changement Vintage -> Crisp -> BUS : plus grand pas entre echantillons " << worst << " (sinus 220 Hz : ~"
                   << (float) (Decibels::decibelsToGain (0.0) * 2 * MathConstants<double>::pi * 220 / fs) << ")\n";
     }
+    //==================================================================== 1.1.3 : contrôle audio et aiguille
+    {
+        auto runBs = [] (PreMixProcessor& q, AudioBuffer<float>& y, int bs)
+        {
+            MidiBuffer m;
+            for (int s0 = 0; s0 < y.getNumSamples(); s0 += bs)
+            {
+                AudioBuffer<float> blk (y.getArrayOfWritePointers(), y.getNumChannels(), s0, jmin (bs, y.getNumSamples() - s0));
+                q.processBlock (blk, m);
+            }
+        };
+        // ---------- VU : étalonnage (0 VU = sinus -18 dBFS), quelle que soit la fréquence et la taille des blocs
+        std::cout << "== VU : sinus -18 dBFS, lecture stabilisee (moyenne / min / max sur 1 s, interface 30 i/s) ==\n";
+        auto vuRun = [&] (double f, int bs, double db, double secs, std::vector<float>* trace, int meter, double inDb)
+        {
+            PreMixProcessor q; q.prepareToPlay (fs, bs);
+            q.setParam ("model", 5); q.setParam ("xfmr", 0); q.setParam ("input", (float) inDb); q.setParam ("autogain", 1);
+            q.meterMode = meter; q.prepareToPlay (fs, bs);
+            pmvu::LevelReader rd; rd.sync (meter == 0 ? q.inTap : q.outTap); pmvu::VuNeedle nd;
+            const int frame = (int) (fs / 30.0);
+            const int N = (int) (secs * fs);
+            AudioBuffer<float> y (2, N);
+            const double a = Decibels::decibelsToGain (db, -300.0);
+            for (int n = 0; n < N; ++n) { const float v = (float) (a * std::sin (2 * MathConstants<double>::pi * f * n / fs)); y.setSample (0, n, v); y.setSample (1, n, v); }
+            float mn = 1e9f, mx = -1e9f; double sum = 0; int cnt = 0;
+            MidiBuffer m; int pos = 0, nextFrame = frame;
+            while (pos < N)
+            {
+                const int len = jmin (bs, N - pos);
+                AudioBuffer<float> blk (y.getArrayOfWritePointers(), 2, pos, len);
+                q.processBlock (blk, m); pos += len;
+                while (pos >= nextFrame)
+                {
+                    nd.step (rd.read (meter == 0 ? q.inTap : q.outTap, 1.0 / 30.0), 1.0 / 30.0);
+                    if (trace) trace->push_back (nd.vu());
+                    if (nextFrame > N - (int) fs) { mn = jmin (mn, nd.vu()); mx = jmax (mx, nd.vu()); sum += nd.vu(); ++cnt; }
+                    nextFrame += frame;
+                }
+            }
+            return std::array<float, 3> { cnt ? (float) (sum / cnt) : -99.f, mn, mx };
+        };
+        for (double f : { 40.0, 100.0, 1000.0, 10000.0 })
+        {
+            std::cout << "  " << String (f, 0).paddedRight (' ', 6) << "Hz :";
+            for (int bs : { 32, 64, 256, 2048 })
+            {
+                auto r = vuRun (f, bs, -18, 3.0, nullptr, 1, 0);
+                std::cout << "  bloc " << bs << " " << String (r[0], 2) << " (" << String (r[1], 2) << "/" << String (r[2], 2) << ")";
+            }
+            std::cout << "\n";
+        }
+        {
+            auto a = vuRun (1000, 256, -28, 3.0, nullptr, 1, 0), b = vuRun (1000, 256, -15, 3.0, nullptr, 1, 0);
+            auto c = vuRun (1000, 256, -18, 3.0, nullptr, 0, 6), d = vuRun (1000, 256, -18, 3.0, nullptr, 1, 6);
+            std::cout << "  -28 dBFS : " << String (a[0], 2) << " VU (attendu -10)   -15 dBFS : " << String (b[0], 2) << " VU (attendu +3)\n"
+                      << "  (param input = " << PreMixProcessor().apvts.getRawParameterValue ("input")->load() << ")\n"
+                      << "  INPUT +6, AUTO GAIN : VU INPUT " << String (c[0], 2) << " (attendu +6)   VU OUTPUT " << String (d[0], 2) << " (attendu ~0)\n";
+        }
+        // ---------- VU : ballistique (montée, dépassement, retombée)
+        {
+            std::vector<float> tr;
+            PreMixProcessor q; q.setParam ("model", 5); q.setParam ("xfmr", 0); q.prepareToPlay (fs, 128);
+            pmvu::LevelReader rd; rd.sync (q.outTap); pmvu::VuNeedle nd;
+            const int frame = (int) (fs / 30.0), N = (int) (3.0 * fs);
+            AudioBuffer<float> y (2, N);
+            const double a = Decibels::decibelsToGain (-18.0);
+            for (int n = 0; n < N; ++n) { const float v = n < (int) fs ? 0.0f : (n < 2 * (int) fs ? (float) (a * std::sin (2 * MathConstants<double>::pi * 1000 * n / fs)) : 0.0f); y.setSample (0, n, v); y.setSample (1, n, v); }
+            MidiBuffer m; int pos = 0, nextFrame = frame;
+            std::vector<double> volt;
+            while (pos < N)
+            {
+                const int len = jmin (128, N - pos);
+                AudioBuffer<float> blk (y.getArrayOfWritePointers(), 2, pos, len); q.processBlock (blk, m); pos += len;
+                while (pos >= nextFrame) { nd.step (rd.read (q.outTap, 1.0 / 30.0), 1.0 / 30.0); volt.push_back (nd.p); tr.push_back (nd.vu()); nextFrame += frame; }
+            }
+            int on = 30, t99 = -1, tdown = -1; double over = 0;
+            for (int i = on; i < 60; ++i) { if (t99 < 0 && volt[(size_t) i] >= 0.99) t99 = i - on; over = jmax (over, volt[(size_t) i]); }
+            for (int i = 60; i < (int) tr.size(); ++i) if (tdown < 0 && tr[(size_t) i] < -20.0f) tdown = i - 60;
+            std::cout << "== VU : ballistique (marche 0 -> 0 VU, puis silence) ==\n  99 % atteint en " << (t99 * 1000 / 30) << " ms (norme : 300 ms)"
+                      << ", depassement " << String ((over - 1.0) * 100.0, 2) << " % (norme 1 a 1,5 %)"
+                      << ", retour sous -20 VU en " << (tdown * 1000 / 30) << " ms\n";
+            std::cout << "  trace (VU, 1 image sur 2) :";
+            for (int i = on - 2; i < on + 22; i += 2) std::cout << " " << String (tr[(size_t) i], 1);
+            std::cout << "\n";
+        }
+        // ---------- ancien calcul (max des blocs, lissage en dB) pour comparaison
+        {
+            std::cout << "== ancien VU (1.1.2) : sinus -18 dBFS, lecture stabilisee ==\n";
+            for (double f : { 40.0, 1000.0 })
+                for (int bs : { 32, 256 })
+                {
+                    const int frame = (int) (fs / 30.0), N = (int) (2 * fs);
+                    double vdb = -20, sum = 0; int cnt = 0;
+                    for (int s0 = 0; s0 + frame <= N; s0 += frame)
+                    {
+                        double mx = 0;
+                        for (int b = s0; b < s0 + frame; b += bs)
+                        {
+                            double e = 0; const int len = jmin (bs, s0 + frame - b);
+                            for (int i = 0; i < len; ++i) { const double v = Decibels::decibelsToGain (-18.0) * std::sin (2 * MathConstants<double>::pi * f * (b + i) / fs); e += v * v; }
+                            mx = jmax (mx, std::sqrt (e / len));
+                        }
+                        vdb += (Decibels::gainToDecibels (mx * 1.41421356, -60.0) + 18.0 - vdb) * 0.3;
+                        if (s0 > N / 2) { sum += vdb; ++cnt; }
+                    }
+                    std::cout << "  " << f << " Hz, bloc " << bs << " : " << String (sum / cnt, 2) << " VU\n";
+                }
+        }
+        // ---------- audio : POWER coupé = signal d'origine (retardé de la latence annoncée), à l'échantillon près
+        {
+            PreMixProcessor q; q.setParam ("power", 0); q.setParam ("input", 12); q.prepareToPlay (fs, 256);
+            auto x = sine (440, -12, 1.0, fs); auto y = x; runBs (q, y, 256);
+            const int L = q.getLatencySamples(); double err = 0;
+            for (int i = (int) (0.2 * fs); i < x.getNumSamples(); ++i) err = jmax (err, (double) std::abs (y.getSample (0, i) - x.getSample (0, i - L)));
+            std::cout << "== audio : POWER coupe = original retarde de " << L << " ech. : ecart max " << Decibels::gainToDecibels (err, -200.0) << " dB\n";
+        }
+        // ---------- audio : clics lors des bascules (sinus 220 Hz -18 dBFS, plus grand pas entre échantillons)
+        {
+            std::cout << "== audio : clics aux bascules (plus grand pas / pas naturel du sinus) ==\n ";
+            const double natural = Decibels::decibelsToGain (-18.0) * 2 * MathConstants<double>::pi * 220 / fs;
+            for (auto* id : { "power", "os", "autogain", "xfmr", "bus", "model", "mix", "input" })
+            {
+                PreMixProcessor q; q.setParam ("model", 3); q.prepareToPlay (fs, 256);
+                auto y = sine (220, -18, 1.5, fs);
+                MidiBuffer m; double worst = 0; float prev = 0;
+                for (int s0 = 0; s0 < y.getNumSamples(); s0 += 256)
+                {
+                    if (s0 == 256 * 150) { if (String (id) == "model") q.setParam ("model", 4); else if (String (id) == "mix") q.setParam ("mix", 0); else if (String (id) == "input") q.setParam ("input", 12);
+                                           else q.setParam (id, q.apvts.getRawParameterValue (id)->load() > 0.5f ? 0.0f : 1.0f); }
+                    AudioBuffer<float> blk (y.getArrayOfWritePointers(), 2, s0, jmin (256, y.getNumSamples() - s0)); q.processBlock (blk, m);
+                    for (int i = 0; i < blk.getNumSamples(); ++i) { const float v = blk.getSample (0, i); if (s0 > 256 * 40) worst = jmax (worst, (double) std::abs (v - prev)); prev = v; }
+                }
+                std::cout << " " << id << " " << String (worst / natural, 2);
+            }
+            std::cout << "  (1.00 = aucun clic ; INPUT +12 : x4 attendu)\n";
+        }
+        // ---------- audio : indépendance vis-à-vis de la taille des blocs et du mono
+        {
+            auto ref = sine (1000, -12, 0.8, fs), b2 = ref, b3 = ref;
+            PreMixProcessor q1, q2, q3;
+            for (auto* q : { &q1, &q2, &q3 }) { q->setParam ("model", 3); q->setParam ("input", 10); }
+            q1.prepareToPlay (fs, 4096); q2.prepareToPlay (fs, 4096); q3.prepareToPlay (fs, 4096);
+            runBs (q1, ref, 512); runBs (q2, b2, 17); runBs (q3, b3, 1);
+            double e2 = 0, e3 = 0;
+            for (int i = (int) (0.3 * fs); i < ref.getNumSamples(); ++i) { e2 = jmax (e2, (double) std::abs (ref.getSample (0, i) - b2.getSample (0, i))); e3 = jmax (e3, (double) std::abs (ref.getSample (0, i) - b3.getSample (0, i))); }
+            AudioBuffer<float> mono (1, (int) (0.5 * fs));
+            for (int n = 0; n < mono.getNumSamples(); ++n) mono.setSample (0, n, 0.25f * (float) std::sin (2 * MathConstants<double>::pi * 1000 * n / fs));
+            PreMixProcessor qm; qm.setParam ("model", 4); qm.prepareToPlay (fs, 256); runBs (qm, mono, 256);
+            bool ok = true; for (int n = 0; n < mono.getNumSamples(); ++n) if (! std::isfinite (mono.getSample (0, n))) ok = false;
+            std::cout << "== audio : blocs de 17 / 1 echantillon vs 512 : ecart " << String (Decibels::gainToDecibels (e2, -200.0), 1) << " / "
+                      << String (Decibels::gainToDecibels (e3, -200.0), 1) << " dB ; mono : " << (ok ? "ok" : "ERREUR") << "\n";
+        }
+        // ---------- audio : fréquences d'échantillonnage (latence annoncée = mesurée, réponse à 20 kHz, H2)
+        {
+            std::cout << "== audio : frequences d'echantillonnage (Vintage, 4X demande) ==\n";
+            for (double r : { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 })
+            {
+                PreMixProcessor q; q.setParam ("model", 3); q.setParam ("xfmr", 0); q.prepareToPlay (r, 512);
+                AudioBuffer<float> imp (2, (int) r / 2); imp.clear(); imp.setSample (0, 1000, 0.01f); imp.setSample (1, 1000, 0.01f);
+                runBs (q, imp, 512);
+                int pk = 0; float pv = 0; for (int i = 0; i < imp.getNumSamples(); ++i) if (std::abs (imp.getSample (0, i)) > pv) { pv = std::abs (imp.getSample (0, i)); pk = i; }
+                PreMixProcessor q2; q2.setParam ("model", 3); q2.setParam ("xfmr", 0); q2.prepareToPlay (r, 512);
+                auto y = sine (19000, -30, 0.6, r); runBs (q2, y, 512);
+                const double g = Decibels::gainToDecibels (comp (y, 0, (int) (0.3 * r), 8192, 19000, r), -140.0) + 30.0;
+                std::cout << "  " << String (r / 1000.0, 1) << " kHz : OS x" << q.osFactorShown.load() << ", latence annoncee " << q.getLatencySamples()
+                          << " / mesuree " << (pk - 1000) << ", 19 kHz " << String (g, 2) << " dB\n";
+            }
+        }
+    }
+
     // 8. latence annoncée
     set (p, "os", 1); p.prepareToPlay (fs, 256); std::cout << "latence 4x : " << p.getLatencySamples() << " echantillons\n";
 
@@ -345,19 +515,137 @@ int main()
     auto y = sine (1000, -18, 0.5, fs); run (p, y);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     PreMixEditor ed (p);
-    ed.setSize (1600, 500);
-    for (int i = 0; i < 40; ++i) { auto z = sine (1000, -26, 0.02, fs); run (p, z); ed.timerCallback(); }
-    ed.statusTime = -10; ed.statusAlpha = 0;
-    ed.buildStatic (1.0f); snap (ed, "PreMix_apercu.png", 1.0f);
-    ed.buildStatic (2.0f); snap (ed, "PreMix_apercu_2x.png", 2.0f);
-    ed.showStatus ("INPUT   +8.0 dB"); ed.statusAlpha = 1.0f; ed.repaint();
+    auto settle = [&] (int n, double db)
+    {
+        for (int i = 0; i < n; ++i) { auto z = sine (1000, db, 0.02, fs); run (p, z); ed.lastVuTime = Time::getMillisecondCounterHiRes() * 0.001 - 0.02; ed.timerCallback(); }
+    };
+    // pleine résolution du design (3600 x 1080), dans l'état du rendu de référence :
+    // potards à 50 %, TUBE / TRACK / 4X / AUTO actifs, transformateur coupé, VU à 0 VU
+    for (auto* id : { "input", "output", "hpf", "low", "mix", "high" })
+        if (auto* q = p.apvts.getParameter (id)) q->setValueNotifyingHost (0.5f);
+    set (p, "model", 0); set (p, "bus", 0); set (p, "autogain", 1); set (p, "xfmr", 0); set (p, "os", 1);
+    p.prepareToPlay (fs, 256);
+    ed.setSize (3600, 1080);
+    ed.physScale = 1.0f;
+    settle (60, -18);
+    ed.statusTime = -10; ed.buildCaches (1.0f);
+    for (auto& k : ed.knobs) for (int i = 0; i < 4; ++i) k->tick (1.0f);
+    ed.repaint();
+    snap (ed, "PreMix_3600.png", 1.0f);
+    std::cout << "VU affiche : " << ed.vuDb << " VU\n";
+    p.loadFactoryPreset (0);
+    set (p, "input", 8); set (p, "output", -6); set (p, "high", 2); set (p, "low", 1); set (p, "hpf", 60);
+    p.prepareToPlay (fs, 256);
+    // fenêtre à 100 % (1600 x 480), écran HiDPI (x2)
+    ed.setSize (1600, 480);
+    settle (6, -26);
+    ed.statusTime = -10; ed.buildCaches (2.0f);
+    for (auto& k : ed.knobs) for (int i = 0; i < 4; ++i) k->tick (2.0f);
+    snap (ed, "PreMix_apercu_2x.png", 2.0f);
+    ed.showStatus ("INPUT   +8.0 dB"); ed.repaint();
     snap (ed, "PreMix_status_2x.png", 2.0f);
-    ed.statusTime = -10; ed.statusAlpha = 0; ed.repaint();
+    ed.statusTime = -10;
     set (p, "model", 4); set (p, "bus", 1);
-    for (int i = 0; i < 20; ++i) { auto z = sine (1000, -14, 0.02, fs); run (p, z); ed.timerCallback(); }
-    ed.statusTime = -10; ed.statusAlpha = 0; ed.repaint();
-    ed.buildStatic (1.0f); snap (ed, "PreMix_apercu_crisp.png", 1.0f);
-    ed.setSize (960, 300);
-    ed.buildStatic (1.0f); snap (ed, "PreMix_60.png", 1.0f);
+    settle (20, -14);
+    ed.statusTime = -10; ed.repaint();
+    snap (ed, "PreMix_apercu_crisp_2x.png", 2.0f);
+    // taille par défaut (« 60 % » : 960 x 288)
+    ed.setSize (960, 288);
+    settle (4, -14);
+    ed.statusTime = -10; ed.buildCaches (1.0f);
+    for (auto& k : ed.knobs) for (int i = 0; i < 4; ++i) k->tick (1.0f);
+    snap (ed, "PreMix_60.png", 1.0f);
+    ed.setSize (1600, 480);
+    settle (4, -14);
+    ed.statusTime = -10; ed.buildCaches (1.0f);
+    for (auto& k : ed.knobs) for (int i = 0; i < 4; ++i) k->tick (1.0f);
+    snap (ed, "PreMix_100.png", 1.0f);
+
+    // menu clic droit : arbre complet + rendu du sous-menu Plugin size (et Default size)
+    {
+        auto menu = ed.buildContextMenu();
+        std::function<void (const PopupMenu&, int)> dump = [&] (const PopupMenu& pm, int depth)
+        {
+            for (PopupMenu::MenuItemIterator it (pm); it.next();)
+            {
+                auto& item = it.getItem();
+                if (item.isSeparator) { std::cout << String::repeatedString ("  ", depth) << "----\n"; continue; }
+                if (item.customComponent != nullptr) { std::cout << String::repeatedString ("  ", depth) << "[en-tete]\n"; continue; }
+                std::cout << String::repeatedString ("  ", depth) << (item.isTicked ? "[x] " : "    ") << item.text << (item.subMenu ? "  >" : "") << "\n";
+                if (item.subMenu && (item.text == "Plugin size" || item.text.startsWith ("Default size"))) dump (*item.subMenu, depth + 1);
+            }
+        };
+        dump (menu, 0);
+        auto renderMenu = [&] (const PopupMenu& pm, const char* file)
+        {
+            std::vector<PopupMenu::Item> items;
+            for (PopupMenu::MenuItemIterator it (pm); it.next();) items.push_back (it.getItem());
+            int w = 0, h = 14;
+            for (auto& it : items) { int iw = 0, ih = 0; ed.menuLnf.getIdealPopupMenuItemSize (it.text, it.isSeparator, 24, iw, ih); w = jmax (w, iw + 30); h += ih; }
+            Image img (Image::ARGB, w * 2, h * 2, true);
+            Graphics g (img); g.addTransform (AffineTransform::scale (2.0f));
+            ed.menuLnf.drawPopupMenuBackground (g, w, h);
+            int y = 7;
+            for (auto& it : items)
+            {
+                int iw = 0, ih = 0; ed.menuLnf.getIdealPopupMenuItemSize (it.text, it.isSeparator, 24, iw, ih);
+                ed.menuLnf.drawPopupMenuItem (g, { 7, y, w - 14, ih }, it.isSeparator, true, false, it.isTicked, it.subMenu != nullptr, it.text, {}, nullptr, nullptr);
+                y += ih;
+            }
+            File (String ("/tmp/shots2/") + file).deleteFile();
+            FileOutputStream os (File (String ("/tmp/shots2/") + file)); PNGImageFormat().writeImageToStream (img, os);
+            std::cout << "ecrit " << file << "\n";
+        };
+        for (PopupMenu::MenuItemIterator it (menu); it.next();)
+            if (it.getItem().text == "Plugin size" && it.getItem().subMenu)
+            {
+                renderMenu (*it.getItem().subMenu, "menu_size.png");
+                for (PopupMenu::MenuItemIterator j (*it.getItem().subMenu); j.next();)
+                    if (j.getItem().subMenu) renderMenu (*j.getItem().subMenu, "menu_default.png");
+            }
+    }
+
+    // anti-scintillement : (a) VU et écran identiques que la ligne d'état soit affichée ou non ; (b) deux dessins identiques ;
+    // (c) après les flèches de presets : nom affiché, pas d'étoile, pas de ligne d'état
+    {
+        ed.setSize (1600, 480); ed.buildCaches (1.0f);
+        for (auto& k : ed.knobs) for (int i = 0; i < 4; ++i) k->tick (1.0f);
+        auto grab = [&] { return ed.createComponentSnapshot (ed.getLocalBounds(), true, 1.0f); };
+        auto same = [] (const Image& a, const Image& b, Rectangle<int> r)
+        {
+            int worst = 0;
+            for (int y = r.getY(); y < r.getBottom(); ++y)
+                for (int x = r.getX(); x < r.getRight(); ++x)
+                {
+                    const auto ca = a.getPixelAt (x, y), cb = b.getPixelAt (x, y);
+                    worst = jmax (worst, std::abs (ca.getRed() - cb.getRed()), std::abs (ca.getGreen() - cb.getGreen()), std::abs (ca.getBlue() - cb.getBlue()));
+                }
+            return worst;
+        };
+        ed.statusTime = -10; ed.vuDb = -3.0f;
+        const Image i0 = grab();
+        ed.showStatus ("INPUT   +3.0 dB");
+        const Image i1 = grab();
+        const auto vu = ed.vuArea().toNearestInt(), led = ed.haloArea (0).toNearestInt().expanded (4);
+        std::cout << "anti-scintillement (a) VU avec / sans ligne d'etat : ecart max " << same (i0, i1, vu)
+                  << " ; LED : " << same (i0, i1, led) << "\n";
+        const Image i2 = grab();
+        std::cout << "anti-scintillement (b) deux dessins successifs : ecart max " << same (i1, i2, ed.getLocalBounds()) << "\n";
+        ed.prevNextPreset (1); ed.timerCallback();
+        std::cout << "anti-scintillement (c) apres fleche : preset '" << p.presetName << "', etoile " << (p.presetDirty.load() ? "oui" : "non")
+                  << ", ligne d'etat " << (Time::getMillisecondCounterHiRes() * 0.001 - ed.statusTime < 2.5 ? "OUI (erreur)" : "non") << "\n";
+        ed.knobs[0]->mouseWheelMove (MouseEvent (Desktop::getInstance().getMainMouseSource(), {}, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                                 ed.knobs[0].get(), ed.knobs[0].get(), Time(), {}, Time(), 1, false), MouseWheelDetails { 0.0f, 1.0f, false, false, false });
+        ed.timerCallback();
+        std::cout << "apres un reglage : etoile " << (p.presetDirty.load() ? "oui" : "non (le processeur la met a la sauvegarde)")
+                  << ", ligne d'etat " << (Time::getMillisecondCounterHiRes() * 0.001 - ed.statusTime < 2.5 ? "oui" : "NON (erreur)") << " : " << ed.status << "\n";
+        // flou de mouvement : un grand saut de valeur, puis retour au net
+        auto* in = p.apvts.getParameter ("input");
+        in->setValueNotifyingHost (0.95f);
+        ed.knobs[0]->tick (1.0f);
+        snap (*ed.knobs[0], "knob_blur.png", 2.0f);
+        for (int i = 0; i < 12; ++i) ed.knobs[0]->tick (1.0f);
+        snap (*ed.knobs[0], "knob_net.png", 2.0f);
+    }
     return 0;
 }

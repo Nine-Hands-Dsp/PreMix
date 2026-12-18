@@ -138,7 +138,7 @@ void PreMixProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     configureStrip (strip[1], cfgModel, cfgBus == 1, cfgXfmr == 1, cfgOs == 1);
     activeLatency = cfgOs == 1 ? osLatency : 0;
     setLatencySamples (activeLatency);
-    fadeIn = 0;
+    fadeIn = 0; fadeOut = 0; osSwitchArmed = false;
 }
 
 //==============================================================================
@@ -186,8 +186,21 @@ void PreMixProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi
     //-------------------------------------------------------------- configuration : suréchantillonnage, console, BUS, XFMR
     const int model = jlimit (0, pm::numModels - 1, (int) pModel->load());
     const int bus = pBus->load() > 0.5f ? 1 : 0, xf = pXfmr->load() > 0.5f ? 1 : 0, osOn = pOs->load() > 0.5f ? 1 : 0;
-    if (osOn != cfgOs)
+    // 1.1.3 : bascule du suréchantillonnage sans clic : fondu de sortie de 8 ms avec l'ancienne configuration,
+    // puis changement (latence, tranches remises à zéro) et fondu d'entrée de 30 ms
+    if (osSwitchArmed && osOn == cfgOs)                       // bouton rebasculé pendant le fondu : on remonte depuis le niveau atteint
     {
+        osSwitchArmed = false;
+        const float g = fadeOutLen > 0 ? (float) fadeOut / (float) fadeOutLen : 1.0f;
+        fadeIn = (int) (0.03 * sr * (1.0f - g)); fadeOut = 0;
+    }
+    else if (osOn != cfgOs && ! osSwitchArmed)
+    {
+        osSwitchArmed = true; fadeOutLen = jmax (1, (int) (0.008 * sr)); fadeOut = fadeOutLen;
+    }
+    if (osSwitchArmed && fadeOut == 0)
+    {
+        osSwitchArmed = false;
         // changement de latence : les deux tranches repartent à la nouvelle fréquence, court fondu d'entrée
         cfgOs = osOn; cfgModel = model; cfgBus = bus; cfgXfmr = xf;
         configureStrip (strip[0], model, bus == 1, xf == 1, osOn == 1);
@@ -198,7 +211,7 @@ void PreMixProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi
         if (os != nullptr) os->reset();
         fadeIn = (int) (0.03 * sr);
     }
-    else if (model != cfgModel || bus != cfgBus || xf != cfgXfmr)
+    else if (! osSwitchArmed && (model != cfgModel || bus != cfgBus || xf != cfgXfmr))
     {
         // nouvelle configuration dans l'autre tranche, fondu enchaîné de 25 ms (aucun clic)
         cfgModel = model; cfgBus = bus; cfgXfmr = xf;
@@ -228,7 +241,7 @@ void PreMixProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi
             peak = jmax (peak, std::abs (v));
         }
     }
-    inRms = (float) std::sqrt (inSum / n);
+    inTap.add (inSum, n);
     {
         const auto& S = pm::spec (model);
         const double hr = S.shaper == pm::Shaper::linear ? 1.0 : S.H;
@@ -269,7 +282,7 @@ void PreMixProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi
             d0[j] = (float) l; d1[j] = (float) r;
         }
     };
-    if (osOn == 1 && os != nullptr && osFactor > 1)
+    if (cfgOs == 1 && os != nullptr && osFactor > 1)
     {
         dsp::AudioBlock<float> blk (wetBuf.getArrayOfWritePointers(), 2, (size_t) n);
         auto up = os->processSamplesUp (blk);
@@ -290,6 +303,7 @@ void PreMixProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi
         sMix += (mixT - sMix) * aS; sOut += (outT - sOut) * aS; sPower += (powT - sPower) * aS;
         float fade = 1.0f;
         if (fadeIn > 0) { fade = 1.0f - (float) fadeIn / (float) (0.03 * sr); --fadeIn; }
+        if (osSwitchArmed) { fade *= (float) fadeOut / (float) fadeOutLen; if (fadeOut > 0) --fadeOut; }
         for (int ch = 0; ch < 2; ++ch)
         {
             dryDelay.setSample (ch, dryPos, dryBuf.getSample (ch, i));
@@ -303,7 +317,7 @@ void PreMixProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi
         }
         dryPos = (dryPos + 1) % D;
     }
-    outRms = (float) std::sqrt (outSum / n);
+    outTap.add (outSum, n);
 }
 
 //==============================================================================
@@ -384,17 +398,23 @@ void PreMixProcessor::setCurrentProgram (int i) { if (isPositiveAndBelow (i, get
 
 void PreMixProcessor::loadFactoryPreset (int index)
 {
+    // chaque réglage passe DIRECTEMENT à sa valeur finale (valeur du preset, sinon défaut) :
+    // jamais « tout au défaut puis valeurs du preset » (bloc intermédiaire, creux de niveau)
     const auto& fp = factoryPresets()[(size_t) jlimit (0, (int) factoryPresets().size() - 1, index)];
     for (auto* p : getParameters())
         if (auto* wp = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            if (wp->paramID != "power" && wp->paramID != "os")
-            {
-                p->beginChangeGesture(); p->setValueNotifyingHost (p->getDefaultValue()); p->endChangeGesture();
-            }
-    for (const auto& v : fp.values) setParam (v.first, v.second);
+        {
+            if (wp->paramID == "power" || wp->paramID == "os") continue;
+            float v = p->getDefaultValue();
+            for (const auto& pv : fp.values)
+                if (wp->paramID == pv.first)
+                    if (auto* rp = dynamic_cast<RangedAudioParameter*> (p)) v = rp->convertTo0to1 (pv.second);
+            if (std::abs (p->getValue() - v) > 1.0e-7f) { p->beginChangeGesture(); p->setValueNotifyingHost (v); p->endChangeGesture(); }
+        }
     currentPreset = index;
     presetName = fp.name;
     presetDirty = false;
+    ++presetSerial;
 }
 
 ValueTree PreMixProcessor::savePresetTree() const
@@ -416,6 +436,7 @@ void PreMixProcessor::loadPresetTree (const ValueTree& t, const String& name)
     presetName = name;
     currentPreset = -1;
     presetDirty = false;
+    ++presetSerial;
 }
 
 //==============================================================================
@@ -445,6 +466,7 @@ void PreMixProcessor::setStateInformation (const void* data, int size)
         if (! t.isValid()) return;
         apvts.replaceState (t);
         uiSizeIdx     = (int) t.getProperty ("uiSize", -1);
+        uiSizeIdx = -1;   // NINEHANDS_SIZE_SESSION : la fenetre rouvre a la taille par defaut du plugin (taille de l'instance gardee pendant la session seulement)
         glowIdx       = jlimit (0, 3, (int) t.getProperty ("glow", 3));
         meterMode     = jlimit (0, 1, (int) t.getProperty ("meter", 1));
         currentPreset = (int) t.getProperty ("preset", 0);

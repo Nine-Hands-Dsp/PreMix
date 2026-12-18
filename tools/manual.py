@@ -24,8 +24,8 @@ for n, f, d in (("Pop", "Poppins-Regular", FONTS), ("PopL", "Poppins-Light", FON
                 ("Title", "BarlowCondensed-ExtraBold", FONTS2)):
     pdfmetrics.registerFont(TTFont(n, os.path.join(d, f + ".ttf")))
 
-ACC = colors.HexColor("#E8901A"); ACC_L = colors.HexColor("#FFC27A")        # ambre de PreMix (Graphite)
-DARK = colors.HexColor("#1A1C22"); GREY = colors.HexColor("#646B76"); LIGHT = colors.HexColor("#FBF1E4")
+ACC = colors.HexColor("#1679DB"); ACC_L = colors.HexColor("#8CC4FF")        # bleu de PreMix (design v2)
+DARK = colors.HexColor("#1A1C22"); GREY = colors.HexColor("#646B76"); LIGHT = colors.HexColor("#E7F1FC")
 LOGO_PNG = os.path.join(TMP, "nine_hands_logo_blanc.png")
 subprocess.run(["rsvg-convert", "-w", "1200", os.path.join(ROOT, "logo", "NineHandsLogoWhite.svg"), "-o", LOGO_PNG], check=True)
 
@@ -38,19 +38,19 @@ def annotate(im, marks, name):
     fnt = ImageFont.truetype(os.path.join(FONTS, "Poppins-Bold.ttf"), 30)
     for n, x, y in marks:
         cx, cy, r = x * k, y * k, 24
-        dr.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 255, 255), outline=(232, 144, 26), width=5)
-        dr.text((cx, cy + 1), str(n), font=fnt, fill=(110, 60, 0), anchor="mm")
+        dr.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 255, 255), outline=(22, 121, 219), width=5)
+        dr.text((cx, cy + 1), str(n), font=fnt, fill=(10, 60, 120), anchor="mm")
     p = os.path.join(TMP, name); a.save(p); return p
 
-ann1 = annotate(src, [(1, 560, 50), (2, 150, 165), (3, 165, 310), (4, 165, 420), (5, 360, 406), (6, 440, 362), (7, 530, 362),
-                      (8, 640, 175), (9, 722, 388), (10, 1070, 362), (11, 1160, 362), (12, 1380, 406), (13, 1440, 165), (14, 1425, 272), (15, 1430, 420)], "annotated.png")
+ann1 = annotate(src, [(1, 584, 60), (2, 145, 130), (3, 160, 321), (4, 160, 409), (5, 347, 311), (6, 547, 133), (7, 547, 267),
+                      (8, 622, 147), (9, 578, 409), (10, 1076, 267), (11, 1076, 133), (12, 1253, 311), (13, 1530, 130), (14, 1404, 321), (15, 1431, 409)], "annotated.png")
 
 def crop_u(im, box): return im.crop(tuple(int(v * k) for v in box))
 bars = os.path.join(TMP, "bars.png")
-a = crop_u(src, (590, 24, 1010, 76)); b = crop_u(shot("PreMix_status_2x.png"), (590, 24, 1010, 76))
+a = crop_u(src, (596, 40, 1004, 80)); b = crop_u(shot("PreMix_status_2x.png"), (596, 40, 1004, 80))
 st_img = Image.new("RGB", (a.width, a.height * 2 + 12), (255, 255, 255)); st_img.paste(a, (0, 0)); st_img.paste(b, (0, a.height + 12)); st_img.save(bars)
-vu = os.path.join(TMP, "vu.png"); crop_u(src, (596, 126, 1004, 364)).save(vu)
-cons = os.path.join(TMP, "console.png"); crop_u(src, (586, 372, 1014, 442)).save(cons)
+vu = os.path.join(TMP, "vu.png"); crop_u(src, (591, 111, 1009, 369)).save(vu)
+cons = os.path.join(TMP, "console.png"); crop_u(src, (590, 384, 1010, 452)).save(cons)
 
 # ---------- couverture : fenêtre détourée (coins arrondis) sur fond noir, reflet au sol, halo bleu très doux ----------
 cutw, cuth = src.size
@@ -64,7 +64,7 @@ gcx, gcy = canvas.width / 2, pad + ch * 0.45
 glow = np.exp(-(((xx - gcx) / (cw * 0.52)) ** 2 + ((yy - gcy) / (ch * 0.7)) ** 2)) * 34
 edge = np.clip(np.minimum.reduce([xx, canvas.width - 1 - xx, yy, canvas.height - 1 - yy]) / (pad * 0.9), 0, 1)
 glow *= edge ** 2
-halo = np.dstack([glow * 1.0, glow * 0.58, glow * 0.12, np.full_like(glow, 255)]).astype(np.uint8)
+halo = np.dstack([glow * 0.10, glow * 0.48, glow * 0.86, np.full_like(glow, 255)]).astype(np.uint8)
 canvas = Image.alpha_composite(canvas, Image.fromarray(halo, "RGBA"))
 refl = cut.transpose(Image.FLIP_TOP_BOTTOM)
 ra = np.array(refl).astype(np.float64)
@@ -112,9 +112,9 @@ f += [P("<b>PreMix</b> est un préampli de console, analogique et numérique: on
 # ---------- 2. Installation ----------
 f.append(P("2. Installation", "h1"))
 f.append(P("Windows", "h2"))
-f.append(P("Téléchargez <b>PreMix-VST3-Windows.zip</b>, décompressez-le et copiez le dossier <b>PreMix.vst3</b> dans <b>C:\\Program Files\\Common Files\\VST3</b>."))
+f.append(P("Compilez PreMix sur votre PC : dans le dossier des sources, clic droit sur <b>compiler_windows.bat</b> &gt; Exécuter en tant qu'administrateur (Visual Studio 2022 avec « Développement Desktop en C++ », voir <b>LISEZMOI.txt</b>). Le plugin est copié dans <b>C:\\Program Files\\Common Files\\VST3\\PreMix.vst3</b>."))
 f.append(P("macOS", "h2"))
-f.append(P("Téléchargez <b>PreMix-VST3-macOS.zip</b>, décompressez-le et copiez <b>PreMix.vst3</b> dans <b>~/Library/Audio/Plug-Ins/VST3</b> (binaire universel Apple Silicon et Intel). Le plugin est signé ad hoc : au premier lancement, autorisez-le si besoin dans Réglages Système &gt; Confidentialité et sécurité."))
+f.append(P("Dans le Terminal, depuis le dossier des sources : <b>./compiler_macos.sh</b> (Xcode Command Line Tools et CMake requis, voir <b>LISEZMOI.txt</b>). Le plugin est copié dans <b>~/Library/Audio/Plug-Ins/VST3</b> (binaire universel Apple Silicon et Intel)."))
 f.append(P("Dans Reaper", "h2"))
 f.append(P("Options &gt; Preferences &gt; Plug-ins &gt; VST : <b>Re-scan</b>. PreMix apparaît sous le nom <b>PreMix (NINE HANDS | DSP)</b>. Il accepte une piste mono ou stéréo."))
 f.append(PageBreak())
@@ -126,18 +126,18 @@ f.append(table([["N°", "Élément", "Rôle"],
       ["1", "Barre de presets", "Flèches : preset précédent / suivant ; clic sur le nom : liste des presets. Devient la ligne d'état pendant un réglage."],
       ["2", "POWER", "Voyant et interrupteur : un clic contourne PreMix en fondu (le son reste aligné, même avec la latence du suréchantillonnage)."],
       ["3", "AUTO (GAIN)", "Compensation automatique : la sortie baisse d'autant que INPUT monte. On entend la couleur sans être trompé par le volume."],
-      ["4", "4x OS", "Suréchantillonnage de toute la console (allumé par défaut) : 4x à 44,1 / 48 kHz, 2x à 88,2 / 96 kHz (le bouton affiche alors 2x OS). Filtres à phase linéaire, latence entière de 67 échantillons à 48 kHz (53 à 96 kHz), compensée par le DAW. Éteint : latence nulle, et l'anticrénelage par primitive (ADAA) limite quand même le repliement."],
+      ["4", "4X (SAMPLE)", "Suréchantillonnage de toute la console (allumé par défaut) : 4x à 44,1 / 48 kHz, 2x à 88,2 / 96 kHz (le bouton garde l'inscription 4X). Filtres à phase linéaire, latence entière de 67 échantillons à 48 kHz (53 à 96 kHz), compensée par le DAW. Éteint : latence nulle, et l'anticrénelage par primitive (ADAA) limite quand même le repliement."],
       ["5", "INPUT", "Niveau envoyé dans la console, de −24 à +24 dB. C'est le réglage de couleur : plus on pousse, plus le préampli, le transformateur et le bus saturent."],
       ["6", "HPF", "Filtre coupe-bas, de Off à 400 Hz : 12 dB/oct, 18 dB/oct sur la Crisp."],
       ["7", "LOW", "Correcteur en plateau grave, ±12 dB ; fréquence et forme selon la console (tableau de la section 4)."],
-      ["8", "VU", "Aiguille à ballistique VU, 0 VU = −18 dBFS. Un clic sur le VU passe de la sortie (OUTPUT) à l'entrée de la console (INPUT). Le nom de la console choisie est rappelé sur le cadran."],
+      ["8", "VU", "Aiguille à ballistique VU, 0 VU = −18 dBFS. Un clic sur le VU passe de la sortie (OUTPUT) à l'entrée de la console (INPUT)."],
       ["9", "CONSOLE", "Choix de la console : TUBE, TRANS (transistors), OP-AMP, VINTAGE (Vintage), CRISP (Crisp), DIGITAL. Le changement se fait en fondu enchaîné, sans clic."],
       ["10", "HIGH", "Correcteur en plateau aigu, ±12 dB ; fréquence et forme selon la console."],
       ["11", "MIX", "Mélange parallèle du son direct et du son de la console, sans décalage de phase. Le son direct suit INPUT : pas de trou de niveau."],
       ["12", "OUTPUT", "Volume final, de −24 à +24 dB."],
-      ["13", "DRIVE", "Voyant ambré qui s'allume quand le préampli est poussé : éteint à plus de 14 dB sous l'écrêtage de la console, plein à l'écrêtage."],
+      ["13", "DRIVE", "Voyant bleu qui s'allume quand le préampli est poussé : éteint à plus de 14 dB sous l'écrêtage de la console, plein à l'écrêtage."],
       ["14", "MODE", "TRACK : un canal de console (préampli + transformateur d'entrée). BUS : on ajoute l'ampli de sommation, le transformateur de sortie et la diaphonie entre canaux, comme sur un bus de mélange."],
-      ["15", "XFMR", "Transformateur(s) en ou hors circuit : un en TRACK, deux en BUS. Le fer sature d'abord dans le grave."]],
+      ["15", "MULTI", "Transformateur(s) en ou hors circuit (appelé XFMR dans les menus) : un en TRACK, deux en BUS. Le fer sature d'abord dans le grave."]],
       [9 * mm, 28 * mm, W - 37 * mm]))
 
 # ---------- 4. Les consoles ----------
@@ -168,13 +168,13 @@ f.append(KeepTogether([P("Mesures (sinus 1 kHz à −18 dBFS, TRACK, XFMR, 4x OS
 # ---------- 5. MIDI ----------
 f.append(P("5. MIDI et automation", "h1"))
 f += bullets(["Tous les réglages sont automatisables dans le DAW : Power, Input, Output, Console, Bus Mode, Transformer, HPF, Low, High, Mix, Oversampling 4x, Auto Gain.",
-              "<b>MIDI Learn</b> : clic droit sur un potard, sur le sélecteur CONSOLE, sur TRACK / BUS, XFMR, AUTO ou POWER &gt; <b>MIDI Learn</b>, puis bougez la pédale d'expression ou le bouton MIDI. Le menu principal &gt; <b>MIDI</b> les propose aussi. La ligne d'état affiche MIDI LEARN puis le CC appris.",
+              "<b>MIDI Learn</b> : clic droit sur un potard, sur le sélecteur CONSOLE, sur TRACK / BUS, MULTI, 4X, AUTO ou POWER &gt; <b>MIDI Learn</b>, puis bougez la pédale d'expression ou le bouton MIDI. Le menu principal &gt; <b>MIDI</b> les propose aussi. La ligne d'état affiche MIDI LEARN puis le CC appris.",
               "Aucun CC n'est assigné par défaut. <b>Clear MIDI</b> retire une assignation, <b>Clear all MIDI assignments</b> les retire toutes. Les assignations sont sauvegardées avec le projet.",
               "La course réelle de la pédale d'expression est apprise : une pédale qui n'envoie que 2 à 116 atteint quand même 0 et 100 %. Les réglages audio sont lissés (pas de saccades, pas de clic au changement de console)."])
 
 # ---------- 6. Fenêtre ----------
 f.append(P("6. Fenêtre et ligne d'état", "h1"))
-wt = Table([[[P("La fenêtre s'ouvre à la taille par défaut (<b>60 %</b>) et ne peut pas être réduite en dessous. Clic droit &gt; <b>Plugin size</b> : 60 %, 75 % ou 100 % (taille enregistrée avec le projet) ; le coin en bas à droite agrandit jusqu'à 150 % en gardant les proportions. Clic droit &gt; <b>Glow intensity</b> : 25, 50, 75 ou 100 % pour l'intensité des halos (voyants, VU, boutons)."),
+wt = Table([[[P("La fenêtre s'ouvre à la taille par défaut (<b>60 %</b>) et ne peut pas être réduite en dessous. Clic droit &gt; <b>Plugin size</b> : 60 %, 75 % ou 100 % pour cette fenêtre seulement ; <b>Default size (new windows)</b> choisit la taille par défaut de toutes les fenêtres de PreMix (les fenêtres ouvertes qui la suivent s'y alignent). Le coin en bas à droite agrandit jusqu'à 150 %, proportions conservées. Clic droit &gt; <b>Glow intensity</b> : 25, 50, 75 ou 100 % pour l'intensité des halos (voyants, VU, boutons)."),
               P("La <b>barre de presets</b> et la <b>ligne d'état</b> partagent la même pastille. Dès qu'un réglage bouge (souris, molette, automation, MIDI), la ligne d'état prend sa place avec la valeur en direct ; elle s'efface 2,5 s après le dernier mouvement. Un clic sur la pastille fait revenir la barre de presets tout de suite. Chaque potard affiche aussi sa valeur dans une pastille au bout de son anneau lumineux : elle apparaît dès qu'on clique sur le potard ou qu'il tourne (souris, molette, automation, MIDI), puis s'efface en fondu 2,5 s après.")],
              [img(bars, 66 * mm), P("Au repos (barre de presets) et pendant un réglage (ligne d'état).", "small")]]], colWidths=[W - 70 * mm, 70 * mm])
 wt.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
