@@ -1,5 +1,8 @@
 # PreMix - historique des modifications
 
+## 1.1.5 (20 déc. 2026)
+- Nom de fabricant « Nine Hands DSP » au lieu de « NINE HANDS | DSP » : REAPER range désormais le plugin dans le dossier « Nine Hands DSP » (il coupait l'ancien nom au « | » et affichait « NINE HANDS »). Les projets existants retrouvent le plugin normalement.
+
 ## 1.1.4 (18 déc. 2026)
 - Façade v015 : Panel corrigé (MIX et HIGH décalés de 50 px vers la gauche, potards, jauges et zones de clic suivent), nouvelles images des 11 boutons, VU_Base (zone rouge #E52323, libellés VU / OUTPUT) et VU_Overlay (coins corrigés) ; PreMixLayout.h et layout.json du pack ; LED_Blue_* renommées LED_On / LED_Off.
 - Boutons : état pressé du design (PressOff / PressOn) tant que le clic est maintenu, fondu 90 ms à l'appui, 170 ms au relâchement ; action au relâchement, glisser hors du bouton annule.

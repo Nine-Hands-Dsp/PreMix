@@ -6,7 +6,7 @@ if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
 endif()
 
-project(PreMix VERSION 1.1.4)
+project(PreMix VERSION 1.1.5)
 
 include(FetchContent)
 FetchContent_Declare(JUCE
@@ -23,7 +23,7 @@ juce_add_binary_data(PreMixAssets SOURCES
   fonts/Poppins-Regular.ttf fonts/Poppins-Medium.ttf fonts/Poppins-Bold.ttf)
 
 juce_add_plugin(PreMix
-  COMPANY_NAME "NINE HANDS | DSP"
+  COMPANY_NAME "Nine Hands DSP"
   PLUGIN_MANUFACTURER_CODE Wiga
   PLUGIN_CODE WgPm
   FORMATS VST3
