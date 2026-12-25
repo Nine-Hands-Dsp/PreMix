@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PmMenu.h"
 #include "WindowMinSize.h"
+#include "NineHandsDefaultSize.h"
 #include "PmKnob.h"
 #include "PreMixLayout.h"
 
@@ -51,6 +52,7 @@ private:
     void timerCallback() override;
     void applySize (float scale);
     void setScaleIndex (int idx);
+    static int scaleWidth (int idx);               // largeur de la fenetre a chaque taille du menu
     void useSoftwareRenderer();
     void trackHostWindow();
     void prevNextPreset (int dir);
@@ -92,6 +94,7 @@ private:
     double lastScaleCheck = 0.0;
 
     wiga::WindowMinSize hostLock;
+    nhsize::SizeKeeper sizeKeeper;
     void* lastPeer = nullptr;
     double lastRendererCheck = 0, lastPaint = 0, pendingSince = 0;
     std::unique_ptr<juce::FileChooser> chooser;
@@ -108,9 +111,6 @@ private:
     std::vector<float> lastParamValues;
     int lastMeter = -1, lastGlow = -1, lastSerial = -1;
     // taille par défaut commune à toutes les fenêtres (settings.xml) : 0 = 60 %, 1 = 75 %, 2 = 100 %
-    static int  readDefaultSizeIdx();
-    static void writeDefaultSizeIdx (int idx);
-    int appliedDefaultIdx = -1; double lastDefaultCheck = 0.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PreMixEditor)
 };

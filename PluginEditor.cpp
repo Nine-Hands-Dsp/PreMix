@@ -118,9 +118,7 @@ PreMixEditor::PreMixEditor (PreMixProcessor& p)
     lastSerial = proc.presetSerial.load();
 
     setResizable (true, true);
-    const int idx = proc.uiSizeIdx.load();
-    appliedDefaultIdx = readDefaultSizeIdx();
-    setScaleIndex (idx < 0 ? appliedDefaultIdx : idx);    // -1 = suit la taille par défaut commune
+    setScaleIndex (nhsize::openIndex ("PreMix", proc.uiSizeIdx.load(), 3));   // taille de l'instance, sinon taille par défaut choisie
     startTimerHz (30);
 }
 
@@ -138,34 +136,19 @@ void PreMixEditor::applySize (float scale)
     setSize ((int) std::round (kRefW * scale), (int) std::round (kRefH * scale));
 }
 
+int PreMixEditor::scaleWidth (int idx)
+{
+    static const float k[3] = { 0.6f, 0.75f, 1.0f };
+    return (int) std::round (kRefW * k[jlimit (0, 2, idx)]);
+}
+
 void PreMixEditor::setScaleIndex (int idx)
 {
     static const float scales[3] = { 0.6f, 0.75f, 1.0f };
     applySize (scales[jlimit (0, 2, idx)]);
 }
 
-static File pmSettingsFile()
-{
-    return File::getSpecialLocation (File::userApplicationDataDirectory)
-               .getChildFile ("Nine Hands DSP").getChildFile ("PreMix").getChildFile ("settings.xml");
-}
 
-int PreMixEditor::readDefaultSizeIdx()
-{
-    if (auto xml = parseXML (pmSettingsFile()))
-        return jlimit (0, 2, xml->getIntAttribute ("defaultSize", 0));
-    return 0;
-}
-
-void PreMixEditor::writeDefaultSizeIdx (int idx)
-{
-    const auto f = pmSettingsFile();
-    std::unique_ptr<XmlElement> xml (parseXML (f));
-    if (xml == nullptr) xml = std::make_unique<XmlElement> ("PreMixSettings");
-    xml->setAttribute ("defaultSize", jlimit (0, 2, idx));
-    f.getParentDirectory().createDirectory();
-    xml->writeTo (f);
-}
 
 void PreMixEditor::resized()
 {
@@ -240,24 +223,23 @@ void PreMixEditor::paintScreen (Graphics& g)
     Graphics::ScopedSaveState ss (g);
     const auto r = screen();
     const float s = sc();
-    const bool showStatusLine = nowS() - statusTime < 2.5;
+    const bool showStatusLine = nowS() - statusTime < 2.5 && status.isNotEmpty();
     String text = showStatusLine ? status : proc.presetName + (proc.presetDirty.load() ? " *" : "");
     drawnScreenText = text;
     g.setColour (showStatusLine ? Colour (0xff5fb0ff) : Colour (0xffe9edf3));
     g.setFont (Font (FontOptions (orbMed).withHeight (34.0f * s)).withExtraKerningFactor (0.06f));
     g.drawFittedText (text, r.reduced (90.0f * s, 0.0f).toNearestInt(), Justification::centred, 1, 0.6f);
-    if (! showStatusLine)
-        for (int side = 0; side < 2; ++side)
-        {
-            const auto z = side == 0 ? screenPrev() : screenNext();
-            const bool hl = hoverZone == (side == 0 ? 1 : 2);
-            const float cx = z.getCentreX(), cy = z.getCentreY(), h = 11.0f * s;
-            Path t;
-            if (side == 0) t.addTriangle (cx + h * 0.6f, cy - h, cx + h * 0.6f, cy + h, cx - h * 0.8f, cy);
-            else           t.addTriangle (cx - h * 0.6f, cy - h, cx - h * 0.6f, cy + h, cx + h * 0.8f, cy);
-            g.setColour (hl ? Colours::white : Colour (0xff9b9da0));
-            g.fillPath (t);
-        }
+    for (int side = 0; side < 2; ++side)                        // flèches toujours affichées
+    {
+        const auto z = side == 0 ? screenPrev() : screenNext();
+        const bool hl = hoverZone == (side == 0 ? 1 : 2);
+        const float cx = z.getCentreX(), cy = z.getCentreY(), h = 11.0f * s;
+        Path t;
+        if (side == 0) t.addTriangle (cx + h * 0.6f, cy - h, cx + h * 0.6f, cy + h, cx - h * 0.8f, cy);
+        else           t.addTriangle (cx - h * 0.6f, cy - h, cx - h * 0.6f, cy + h, cx + h * 0.8f, cy);
+        g.setColour (hl ? Colours::white : Colour (0xff9b9da0));
+        g.fillPath (t);
+    }
 }
 
 void PreMixEditor::paint (Graphics& g)
@@ -424,7 +406,7 @@ void PreMixEditor::mouseDown (const MouseEvent& e)
     }
     if (screen().contains (p))
     {
-        if (nowS() - statusTime < 2.5) { statusTime = -10.0; askRepaint (screen().expanded (4).toNearestInt()); return; }
+        statusTime = -10.0; askRepaint (screen().expanded (4).toNearestInt());       // la ligne d'état ne bloque pas les clics
         if (screenPrev().contains (p)) prevNextPreset (-1);
         else if (screenNext().contains (p)) prevNextPreset (1);
         else
@@ -435,10 +417,11 @@ void PreMixEditor::mouseDown (const MouseEvent& e)
             for (int i = 0; i < (int) fp.size(); ++i)
                 m.addItem (i + 1, fp[(size_t) i].name, true, proc.currentPreset.load() == i && ! proc.presetDirty.load());
             m.addSeparator();
-            m.addItem (900, "Save preset...");
-            m.addItem (901, "Load preset...");
-            m.showMenuAsync (PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (screen().toNearestInt())), [this] (int r)
+            m.addItem (900, "Save Preset...");
+            m.addItem (901, "Load Preset...");
+            m.showMenuAsync (NineHandsWindow::centredOn (m, menuLnf, localAreaToGlobal (screen().toNearestInt())), [this, alive = Component::SafePointer<Component> (this)] (int r)
             {
+                if (alive == nullptr) return;
                 if (r >= 1 && r < 900) proc.loadFactoryPreset (r - 1);
                 else if (r == 900) savePreset();
                 else if (r == 901) loadPreset();
@@ -482,7 +465,7 @@ void PreMixEditor::savePreset()
     {
         auto f = fc.getResult();
         if (f == File()) return;
-        f = f.withFileExtension ("premix");
+        f = NineHandsSettings::withExtension (f, "premix");
         if (auto xml = proc.savePresetTree().createXml()) xml->writeTo (f);
         proc.presetName = f.getFileNameWithoutExtension();
         proc.presetDirty = false; proc.currentPreset = -1;
@@ -515,12 +498,13 @@ void PreMixEditor::showParamMidiMenu (RangedAudioParameter* p)
     const int cc = proc.ccForParam (pi);
     const String name = p->getName (40);
     PopupMenu m; m.setLookAndFeel (&menuLnf);
-    PmMenu::addHeader (m, fonts, PmMenu::icoMidi, cAccent, name, cc >= 0 ? "MIDI: CC " + String (cc) : String ("MIDI: not assigned"));
+    PmMenu::addHeader (m, fonts, PmMenu::icoMidi, cAccent, name, cc >= 0 ? "MIDI: CC " + String (cc) : String ("MIDI: Not Assigned"));
     m.addItem (1, "MIDI Learn: " + name, true, proc.learnParam.load() == pi);
     m.addItem (2, "Clear MIDI: " + name, cc >= 0);
-    m.addItem (3, "Cancel MIDI learn", proc.learnParam.load() >= 0);
-    m.showMenuAsync (PopupMenu::Options().withMousePosition(), [this, pi] (int r)
+    m.addItem (3, "Cancel MIDI Learn", proc.learnParam.load() >= 0);
+    m.showMenuAsync (PopupMenu::Options().withMousePosition(), [this, pi, alive = Component::SafePointer<Component> (this)] (int r)
     {
+        if (alive == nullptr) return;
         if (r == 1) proc.learnParam = pi;
         else if (r == 2) proc.clearMidiFor (pi);
         else if (r == 3) proc.learnParam = -1;
@@ -533,19 +517,19 @@ static constexpr int kNumMidiIds = (int) (sizeof (kMidiIds) / sizeof (kMidiIds[0
 PopupMenu PreMixEditor::buildContextMenu()
 {
     PopupMenu m; m.setLookAndFeel (&menuLnf);
-    PmMenu::addHeader (m, fonts, PmMenu::icoEq, cAccent, "PreMix", "Console preamp  v" + String (JucePlugin_VersionString));
+    PmMenu::addHeader (m, fonts, PmMenu::icoEq, cAccent, "PreMix", "Console Preamp  v" + String (JucePlugin_VersionString));
     PopupMenu fact, settings, console, meter, midi, size, gl;
     const auto& fp = PreMixProcessor::factoryPresets();
     for (int i = 0; i < (int) fp.size(); ++i) fact.addItem (1 + i, fp[(size_t) i].name, true, proc.currentPreset.load() == i && ! proc.presetDirty.load());
-    m.addSubMenu ("Factory presets", fact);
-    m.addItem (90, "Load user preset...");
-    m.addItem (91, "Save user preset...");
+    m.addSubMenu ("Factory Presets", fact);
+    m.addItem (90, "Load User Preset...");
+    m.addItem (91, "Save User Preset...");
     m.addSeparator();
     for (int i = 0; i < pm::numModels; ++i) console.addItem (150 + i, pm::modelName (i), true, (int) proc.pModel->load() == i);
     settings.addSubMenu ("Console", console);
-    settings.addItem (100, "Bus mode", true, proc.pBus->load() > 0.5f);
+    settings.addItem (100, "Bus Mode", true, proc.pBus->load() > 0.5f);
     settings.addItem (101, "Transformer (XFMR)", true, proc.pXfmr->load() > 0.5f);
-    settings.addItem (102, "Auto gain (output follows input)", true, proc.pAuto->load() > 0.5f);
+    settings.addItem (102, "Auto Gain (Output Follows Input)", true, proc.pAuto->load() > 0.5f);
     settings.addItem (103, "Oversampling 4x", true, proc.pOs->load() > 0.5f);
     meter.addItem (120, "Input", true, proc.meterMode.load() == 0);
     meter.addItem (121, "Output", true, proc.meterMode.load() == 1);
@@ -557,30 +541,30 @@ PopupMenu PreMixEditor::buildContextMenu()
     {
         const int pi = proc.paramIndexOf (kMidiIds[i]);
         const int cc = proc.ccForParam (pi);
-        midi.addItem (200 + i, "Learn: " + proc.getParameters()[pi]->getName (40) + (cc >= 0 ? "  (CC " + String (cc) + ")" : String ("  (not assigned)")), true, proc.learnParam.load() == pi);
+        midi.addItem (200 + i, "Learn: " + proc.getParameters()[pi]->getName (40) + (cc >= 0 ? "  (CC " + String (cc) + ")" : String ("  (Not Assigned)")), true, proc.learnParam.load() == pi);
     }
     midi.addSeparator();
-    midi.addItem (250, "Cancel MIDI learn", proc.learnParam.load() >= 0);
-    midi.addItem (251, "Clear all MIDI assignments");
+    midi.addItem (250, "Cancel MIDI Learn", proc.learnParam.load() >= 0);
+    midi.addItem (251, "Clear All MIDI Assignments");
     m.addSubMenu ("MIDI", midi);
     m.addSeparator();
     static const char* sz[3] = { "60 %", "75 %", "100 %" };
-    const int defIdx = readDefaultSizeIdx();
+    const int defIdx = nhsize::defaultIndex ("PreMix", 3);
     const int cur = proc.uiSizeIdx.load() < 0 ? defIdx : proc.uiSizeIdx.load();
     for (int i = 0; i < 3; ++i) size.addItem (130 + i, sz[i], true, cur == i);
     size.addSeparator();
     PopupMenu def;
     for (int i = 0; i < 3; ++i) def.addItem (134 + i, sz[i], true, defIdx == i);
-    size.addSubMenu ("Default size (new windows)", def);
-    m.addSubMenu ("Plugin size", size);
-    for (int i = 0; i < 4; ++i) gl.addItem (140 + i, "Glow " + String ((i + 1) * 25) + " %" + (i == 3 ? "  (default)" : ""), true, proc.glowIdx.load() == i);
-    m.addSubMenu ("Glow intensity", gl);
+    size.addSubMenu ("Default Size", def);
+    m.addSubMenu ("Plugin Size", size);
+    for (int i = 0; i < 4; ++i) gl.addItem (140 + i, "Glow " + String ((i + 1) * 25) + " %" + (i == 3 ? "  (Default)" : ""), true, proc.glowIdx.load() == i);
+    m.addSubMenu ("Glow Intensity", gl);
     return m;
 }
 
 void PreMixEditor::showMainMenu()
 {
-    buildContextMenu().showMenuAsync (PopupMenu::Options().withMousePosition(), [this] (int r) { handleMainMenu (r); });
+    buildContextMenu().showMenuAsync (PopupMenu::Options().withMousePosition(), [this, alive = Component::SafePointer<Component> (this)] (int r) { if (alive == nullptr) return; handleMainMenu (r); });
 }
 
 void PreMixEditor::handleMainMenu (int r)
@@ -600,10 +584,9 @@ void PreMixEditor::handleMainMenu (int r)
     else if (r >= 130 && r < 133) { proc.uiSizeIdx = r - 130; setScaleIndex (r - 130); }    // cette fenêtre seulement
     else if (r >= 134 && r < 137)                                                            // toutes les fenêtres
     {
-        writeDefaultSizeIdx (r - 134);
-        appliedDefaultIdx = r - 134;
+        nhsize::setDefaultIndex ("PreMix", r - 134);
         proc.uiSizeIdx = -1;                      // l'instance suit de nouveau la taille par défaut
-        setScaleIndex (appliedDefaultIdx);
+        setScaleIndex (r - 134);
     }
     else if (r >= 140 && r < 144) { proc.glowIdx = r - 140; showStatus ("GLOW  " + String ((r - 139) * 25) + " %"); }
     repaint();
@@ -658,6 +641,7 @@ void PreMixEditor::timerCallback()
 {
     const double t = nowS();
     if ((void*) getPeer() != lastPeer || t - lastRendererCheck > 1.0) { useSoftwareRenderer(); trackHostWindow(); }
+    sizeKeeper.tick (*this, getWidth(), [this] { return scaleWidth (nhsize::openIndex ("PreMix", proc.uiSizeIdx.load(), 3)); }, [this] (int) { setScaleIndex (nhsize::openIndex ("PreMix", proc.uiSizeIdx.load(), 3)); });
     if (pendingSince > 0.0 && t - pendingSince > 1.5 && isShowing())                 // chien de garde
     {
         lastPeer = nullptr; useSoftwareRenderer(); repaint(); pendingSince = 0.0;
@@ -675,14 +659,6 @@ void PreMixEditor::timerCallback()
             else if (v > target) v = jmax (target, v - (float) (dt / 0.17));
             if (v != pressAmt[i]) { pressAmt[i] = v; askRepaint (buttonArea (i).toNearestInt().expanded (2)); }
         }
-    }
-
-    // taille par défaut commune : les fenêtres qui la suivent (-1) s'y alignent (lecture toutes les 2 s, jamais dans paint)
-    if (t - lastDefaultCheck > 2.0)
-    {
-        lastDefaultCheck = t;
-        const int d = readDefaultSizeIdx();
-        if (d != appliedDefaultIdx) { appliedDefaultIdx = d; if (proc.uiSizeIdx.load() < 0) setScaleIndex (d); }
     }
 
     auto& params = proc.getParameters();
@@ -728,7 +704,7 @@ void PreMixEditor::timerCallback()
 
     // écran : ne redessiner que si le texte affiché change (pas de scintillement)
     {
-        const bool st = t - statusTime < 2.5;
+        const bool st = t - statusTime < 2.5 && status.isNotEmpty();
         const String want = st ? status : proc.presetName + (proc.presetDirty.load() ? " *" : "");
         if (want != drawnScreenText) askRepaint (screen().expanded (4).toNearestInt());
     }
