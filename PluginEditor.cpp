@@ -118,7 +118,7 @@ PreMixEditor::PreMixEditor (PreMixProcessor& p)
     lastSerial = proc.presetSerial.load();
 
     setResizable (true, true);
-    // taille de la fenêtre : celle choisie pour elle (enregistrée avec le projet), sinon la taille par défaut
+    // taille de la fenêtre : celle choisie pour elle (le temps de la session), sinon la taille par défaut
     sizeKeeper.open (*this, nhsize::file ("PreMix"), proc.ownSize, { { 60, scaleWidth (0) }, { 75, scaleWidth (1) }, { 100, scaleWidth (2) } },
                      (int) std::round (kRefW * kMaxScale), [this] (int w) { applySize ((float) w / kRefW); }, NineHandsSize::SizeKeeper::byWidth);
     startTimerHz (30);

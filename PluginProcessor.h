@@ -56,7 +56,7 @@ public:
     std::atomic<int> osFactorShown { 4 };   // facteur réel de suréchantillonnage (affiché sur le bouton)
 
     //------------------------------------------------------------------ réglages d'interface (enregistrés avec le projet)
-    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, le temps de la session
     std::atomic<int> glowIdx { 3 };       // 25 / 50 / 75 / 100 %
     std::atomic<int> meterMode { 1 };     // 0 = entrée, 1 = sortie
     std::atomic<int> currentPreset { 0 };
