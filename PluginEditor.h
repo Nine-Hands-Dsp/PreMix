@@ -51,7 +51,6 @@ private:
     friend int main();                         // outil de captures (tools/render)
     void timerCallback() override;
     void applySize (float scale);
-    void setScaleIndex (int idx);
     static int scaleWidth (int idx);               // largeur de la fenetre a chaque taille du menu
     void useSoftwareRenderer();
     void trackHostWindow();
@@ -93,8 +92,8 @@ private:
     float staticScale = 0.0f, physScale = 1.0f;
     double lastScaleCheck = 0.0;
 
-    wiga::WindowMinSize hostLock;
-    nhsize::SizeKeeper sizeKeeper;
+    NineHandsSize::HostLock hostLock;
+    NineHandsSize::SizeKeeper sizeKeeper;
     void* lastPeer = nullptr;
     double lastRendererCheck = 0, lastPaint = 0, pendingSince = 0;
     std::unique_ptr<juce::FileChooser> chooser;

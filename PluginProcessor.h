@@ -4,6 +4,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include <atomic>
 #include "ConsoleDsp.h"
+#include "NineHandsSize.h"
 
 //==============================================================================
 //  PreMix (NINE HANDS | DSP) : préampli de console analogique et numérique,
@@ -55,7 +56,7 @@ public:
     std::atomic<int> osFactorShown { 4 };   // facteur réel de suréchantillonnage (affiché sur le bouton)
 
     //------------------------------------------------------------------ réglages d'interface (enregistrés avec le projet)
-    std::atomic<int> uiSizeIdx { -1 };    // -1 = taille par défaut (60 %)
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
     std::atomic<int> glowIdx { 3 };       // 25 / 50 / 75 / 100 %
     std::atomic<int> meterMode { 1 };     // 0 = entrée, 1 = sortie
     std::atomic<int> currentPreset { 0 };
